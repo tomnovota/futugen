@@ -30,8 +30,18 @@ Python, `uv`, FastAPI, SQLite through the standard `sqlite3` module with plain S
 - Nothing received after `known_at` may influence a result, including matches and conflict flags.
 - Do not guess. Mark missing, ambiguous or conflicting data as such. Make no clinical judgements.
 
+## Testing
+
+- Write tests in the same step as the code. For a bug, first write a test that fails because of it.
+- Test properties, not only examples. Use Hypothesis where the input varies, such as import order, repeated import and `known_at`.
+- Three tests are required by the assignment: import in random order gives the same result, `known_at` hides later messages, and nothing after `known_at` and no readable birth number reaches the model.
+- Take expected values from the assignment or the input, never from the current output of the code.
+- Use a real temporary SQLite database, not a mocked one. Replace only the language model, with a fake that records what it was sent.
+- `uv run pytest` must pass without `data-balicek/`, Ollama or network access. Real model quality belongs in `eval/`.
+- Never weaken, skip or delete a failing test to make the suite pass. Explain the failure to the user.
+
 ## Working style
 
 - The user must be able to explain every line in the interview: prefer simple, explicit code and few dependencies.
 - Do not settle an open decision silently. Propose it, then record the outcome in `docs/decisions.md`.
-- Keep the AI usage section in `README.md` up to date. Leave the time log to the user.
+- The user closes a session with `/wrap-up`, which updates the AI sessions table. Never fill in the hours.

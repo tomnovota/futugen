@@ -46,18 +46,22 @@ _TODO_
 
 ## How I used AI tools
 
-Claude Code:
+I used Claude Code. Each session is listed with its highlights.
 
-- translated the assignment and the data description to English
-- profiled the data package and recorded observations in `docs/data-findings.md`
-- discussed strategy and technology choices with me
-- created the project skeleton
-- wrote and ran `eval/model_check.py`, an exploratory comparison of two local models
+| # | Date | Focus | Highlights |
+| --- | --- | --- | --- |
+| 1 | 2026-12-31 | Preparation | AI translated the assignment, profiled the data, created the skeleton, compared two local models and wrote the testing rules and a `/wrap-up` skill. I chose plain SQL over an ORM and an independent patient ID over the hospital's. I also had the AI's early design suggestions removed from the data notes, so they would not steer the design. |
 
 ## Time spent
 
-| Date | Work | Hours |
+| Step | Work | Hours |
 | --- | --- | --- |
-| | | |
-
-**Total:** _TODO_
+| 0 | Preparation: assignment, repository, local model check |2|
+| 1 | Database schema | |
+| 2 | Birth number protection | |
+| 3 | Importer: DASTA, HL7, FHIR | |
+| 4 | Timeline query: corrections, two times, matching, conflicts | |
+| 5 | `GET /medications` | |
+| 6 | `POST /ask` and eval | |
+| 7 | README and final review | |
+| | **Total** | |
