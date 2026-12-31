@@ -58,6 +58,9 @@
 | 52 | A question can have several parts, each with its own status: answered, no data or refused | One common list would silently skip the part without data. |
 | 53 | `/ask` answers only for the patient in the URL. A part about someone else gets no facts | No names are stored, so the other person cannot be identified, and this patient's records must not look like theirs. Facts are built for one patient at a time, so an endpoint for several could call it for each. |
 | 54 | The model is chosen by the eval after the service around it is finished | The choice should be measured with the real prompt and checks. |
+| 55 | `LLM_BASE_URL` must be `localhost` or a private IP address. Proxies from the environment and redirects are ignored, and a model that Ollama reports as remote is refused before any data is sent | Data must not leave the building. Ollama can forward some models to its cloud through the local address. The refusal is tested only with a fake, not with a real cloud model. |
+| 56 | Ollama's own API, not the OpenAI-compatible one | It can set the context size per request and says whether a model can think. The cost is that another model server would need a new client. |
+| 57 | A model that is unavailable, too slow or gives an invalid reply raises an error that never contains the question, the facts or the reply | A failure must not look like "no data", and errors may end up in a log. |
 
 ## Open
 
