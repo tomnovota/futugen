@@ -2,7 +2,7 @@
 
 Merges medication data from three hospital sources (DASTA, HL7 v2, FHIR) and answers what a patient was receiving at time T, as the system knew it at time K.
 
-> **Status:** work in progress. The import reads HL7; DASTA, FHIR, the endpoints and the eval are not implemented yet.
+> **Status:** work in progress. The import reads HL7 and FHIR; DASTA, the endpoints and the eval are not implemented yet.
 
 ## How to run
 

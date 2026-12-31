@@ -31,6 +31,8 @@
 | 25 | A record ID that contains something shaped like a birth number is replaced with a keyed HMAC. A manifest path that contains one stops the import | The removal marker would merge different records into one. |
 | 26 | If neither reading of a repeated local time is before receipt, the earlier one is used and flagged as ambiguous. A local time skipped in spring is stored as empty | Extends decision 13. The earlier reading is the closest to receipt. |
 | 27 | No separate log. The import prints a report, and problems are read back from `message.error` | A log would repeat the same facts and be another place where a birth number could leak. |
+| 28 | FHIR: only `completed` counts as given and `entered-in-error` as retracted. A time needs an offset, and `effectivePeriod` is not converted to a single time | `in-progress` or `not-done` must not look like a finished administration. Choosing the start or end of a period would be a guess. |
+| 29 | FHIR: the dose unit is the UCUM `code`, or `unit` if there is no code | `unit` is only a text for people. Step 4 needs a unit it can compare. |
 
 ## Open
 

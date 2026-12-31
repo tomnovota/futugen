@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
-from medtimeline.adapters import hl7
+from medtimeline.adapters import fhir, hl7
 from medtimeline.db import open_db, to_utc_text
 from medtimeline.identity import patient_id, protect_id, remove_birth_numbers
 from medtimeline.parsed import Administration, ParsedMessage, UnreadableMessage
@@ -24,7 +24,10 @@ from medtimeline.parsed import Administration, ParsedMessage, UnreadableMessage
 HOSPITAL_ZONE = ZoneInfo("Europe/Prague")
 
 # The first folder of the manifest path decides the source and its adapter.
-ADAPTERS: dict[str, Callable[[bytes], ParsedMessage]] = {"hl7": hl7.parse}
+ADAPTERS: dict[str, Callable[[bytes], ParsedMessage]] = {
+    "fhir": fhir.parse,
+    "hl7": hl7.parse,
+}
 
 NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 

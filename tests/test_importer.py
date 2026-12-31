@@ -1,3 +1,4 @@
+import json
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -8,7 +9,7 @@ from hypothesis import strategies as st
 
 from medtimeline import importer
 from medtimeline.db import open_db
-from medtimeline.identity import patient_id
+from medtimeline.identity import MARKER, patient_id
 from medtimeline.importer import ImportStopped, import_data
 
 KEY = b"test key"
@@ -37,6 +38,36 @@ def hl7(
         f"RXA|0|1|{time}|{time}|{drug}|{dose}|{unit}" + "|" * 13 + f"{completion}|{action}",
     ]
     return "\r".join(segments).encode()
+
+
+def fhir(
+    *,
+    record="ma-1",
+    version="1",
+    status="completed",
+    updated="2026-10-24T08:20:00+02:00",
+    time="2026-10-24T06:07:00Z",
+    code="94114",
+    name="WARFARIN",
+    birth_number="000101 / 1234",
+    dose="5",
+    unit="mg",
+    note="Podáno.",
+):
+    coding = {"system": "https://example.cz/kod-sukl", "code": code, "display": name}
+    identifier = {"system": "https://example.cz/rodne-cislo", "value": birth_number}
+    resource = {
+        "resourceType": "MedicationAdministration",
+        "id": record,
+        "meta": {"versionId": version, "lastUpdated": updated},
+        "status": status,
+        "medicationCodeableConcept": {"coding": [coding]},
+        "subject": {"identifier": identifier},
+        "effectiveDateTime": time,
+        "dosage": {"dose": {"value": dose, "unit": unit}},
+        "note": [{"text": note}],
+    }
+    return json.dumps(resource).encode()
 
 
 def write(data_dir, files, listed=None):
@@ -93,6 +124,11 @@ FILES = {
     "hl7/5.hl7": (hl7(record="BOX-3", time="20261025023000"), "2026-10-25T02:41:30+01:00"),
     "hl7/6.hl7": (hl7(record="BOX-4", time="yesterday"), RECEIVED),
     "hl7/7.hl7": (b"\xff\xfe", RECEIVED),
+    # FHIR: a correction before its original, an unknown status and a broken file
+    "fhir/1.json": (fhir(version="2", status="entered-in-error"), "2026-10-24T09:30:00+02:00"),
+    "fhir/2.json": (fhir(), "2026-10-24T11:02:00+02:00"),
+    "fhir/3.json": (fhir(record="ma-2", status="new-status"), RECEIVED),
+    "fhir/4.json": (b"{", RECEIVED),
 }
 
 
@@ -124,6 +160,27 @@ def test_correction_before_its_original_is_kept(conn, load):
         ("BOX-1", "retracted"),
         ("BOX-1", "given"),
     ]
+
+
+def test_fhir_correction_before_its_original_is_kept(conn, load):
+    correction = {"fhir/1.json": FILES["fhir/1.json"]}
+    load(correction)
+    assert [row["state"] for row in rows(conn)] == ["retracted"]
+    load(correction | {"fhir/2.json": FILES["fhir/2.json"]})
+    assert [(row["record_id"], row["version_no"], row["state"]) for row in rows(conn)] == [
+        ("ma-1", 2, "retracted"),
+        ("ma-1", 1, "given"),
+    ]
+
+
+def test_both_sources_give_the_same_patient_code_and_time_format(conn, load):
+    load({"hl7/1.hl7": (hl7(), RECEIVED), "fhir/1.json": (fhir(), RECEIVED)})
+    nurse, box = rows(conn)
+    assert nurse["patient_id"] == box["patient_id"] == patient_id(BIRTH_NUMBER, KEY)
+    assert nurse["sukl_code"] == box["sukl_code"] == "0094114"
+    assert (nurse["sukl_code_raw"], box["sukl_code_raw"]) == ("94114", "0094114")
+    assert nurse["administered_at"] == "2026-10-24T06:07:00.000000Z"
+    assert box["administered_at"] == "2026-10-24T06:05:00.000000Z"
 
 
 @pytest.mark.parametrize(
@@ -268,6 +325,25 @@ def test_no_readable_birth_number_after_import(conn, load, tmp_path, number):
     # the patient is still recognised
     patients = {row["patient_id"] for row in rows(conn)}
     assert patients == {patient_id(BIRTH_NUMBER, KEY)}
+
+
+@pytest.mark.parametrize("number", ["0001011234", "000101/1234", "000101 / 1234"])
+def test_no_readable_birth_number_after_fhir_import(conn, load, tmp_path, number):
+    names = ["record", "version", "status", "updated", "time", "code", "name", "dose", "unit"]
+    files = {f"fhir/{n}.json": (fhir(**{n: number}), RECEIVED) for n in names}
+    files["fhir/patient.json"] = (fhir(birth_number=number), RECEIVED)
+    files["fhir/note.json"] = (fhir(note=f"Pacient (rč {number}) užil s jídlem."), RECEIVED)
+    files["fhir/broken.json"] = (number.encode(), RECEIVED)
+    report = load(files)
+    assert report.imported == len(files)
+
+    assert BIRTH_NUMBER not in squeezed("\n".join(conn.iterdump()))
+    assert BIRTH_NUMBER not in squeezed(repr(report))
+    for file in tmp_path.glob("test.db*"):
+        raw = file.read_bytes()
+        assert number.encode() not in raw and BIRTH_NUMBER.encode() not in raw
+    [note] = [row["note"] for row in rows(conn) if row["message_id"] == "fhir/note.json"]
+    assert note == f"Pacient (rč {MARKER}) užil s jídlem."
 
 
 def test_different_ids_with_birth_numbers_stay_different(conn, load):
