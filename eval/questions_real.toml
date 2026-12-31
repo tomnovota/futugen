@@ -93,3 +93,43 @@ scene = "retraction"
 text = "Které podání bylo stornováno?"
 statuses = ["answered"]
 claims = ["hl7/0212.hl7 ATORVASTATIN stornováno"]
+
+[[question]]
+topic = "what at T"
+scene = "late_before"
+text = "Co pacient dostával?"
+statuses = ["answered"]
+claims = [
+    "dasta/2026-10-24.xml WARFARIN",
+    "dasta/2026-10-24.xml ATORVASTATIN",
+    "dasta/2026-10-24.xml PANTOPRAZOL",
+    "dasta/2026-10-24.xml RAMIPRIL",
+    "dasta/2026-10-24.xml FUROSEMID",
+    "dasta/2026-10-24.xml AMOXICILIN",
+    "hl7/0068.hl7 fhir/0061.json",
+    "hl7/0074.hl7",
+    "hl7/0085.hl7 fhir/0068.json",
+    "hl7/0131.hl7 fhir/0111.json",
+    "hl7/0152.hl7",
+]
+tuned = true
+
+[[question]]
+topic = "what at T"
+scene = "late_after"
+text = "Jaká je medikace pacienta?"
+statuses = ["answered"]
+claims = [
+    "dasta/2026-10-24.xml WARFARIN",
+    "dasta/2026-10-24.xml ATORVASTATIN",
+    "dasta/2026-10-24.xml PANTOPRAZOL",
+    "dasta/2026-10-24.xml RAMIPRIL",
+    "dasta/2026-10-24.xml FUROSEMID",
+    "dasta/2026-10-24.xml AMOXICILIN",
+    "hl7/0068.hl7 fhir/0061.json",
+    "hl7/0074.hl7",
+    "hl7/0085.hl7 fhir/0068.json",
+    "hl7/0131.hl7 fhir/0111.json",
+    "hl7/0152.hl7",
+    "hl7/0174.hl7",
+]

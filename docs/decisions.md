@@ -61,7 +61,7 @@
 | 55 | `LLM_BASE_URL` must be `localhost` or a private IP address. Proxies from the environment and redirects are ignored, and a model that Ollama reports as remote is refused before any data is sent | Data must not leave the building. Ollama can forward some models to its cloud through the local address. The refusal is tested only with a fake, not with a real cloud model. |
 | 56 | Ollama's own API, not the OpenAI-compatible one | It can set the context size per request and says whether a model can think. The cost is that another model server would need a new client. |
 | 57 | A model that is unavailable, too slow or gives an invalid reply raises an error that never contains the question, the facts or the reply | A failure must not look like "no data", and errors may end up in a log. |
-| 58 | `/ask` returns a list of parts, each with a status (`answered`, `no_data`, `refused`, `other_patient`), a message, claims with their sources, and records of the same drug and kind that were not selected | The user can see what the model may have left out. It says "selected records", never "given 2 times". A drug that is missing completely is not noticed. |
+| 58 | `/ask` returns a list of parts, each with a status (`answered`, `no_data`, `refused`, `other_patient`), a message, claims with their sources, and records of the same drug and kind that were not selected | The user can see what the model may have left out. It says how many of the known records are shown, never "given 2 times". A drug missing from `not_selected` is visible only in these counts. |
 | 59 | The label of a part is shown only if it has just words of the question in the same order, otherwise "Část 1" | It is the only text of the model that could reach the user, and it could contain a judgement or an instruction from the data. |
 | 60 | A reply with an unknown fact number or a wrong structure is invalid as a whole. It is tried once more with another seed, then the answer is 502. An unavailable model is 503, a slow one 504, both without a retry | Dropping the unknown number would hide that something is missing. A failure must not look like "no data". |
 | 61 | `question`, `at` and `known_at` are in the body, checked by hand. Any parameter in the URL is rejected | The automatic error of FastAPI repeats what was sent. A `known_at` in the URL would be ignored and later messages shown. |
@@ -73,9 +73,11 @@
 | 67 | Facts say when the system received each record, and every answer says whose records it uses and what time the knowledge is from | "What did the system know at K" is the second question of the assignment. A model does not reliably notice that a question names somebody else, so code says it always. |
 | 68 | One call of the model, not one to understand the question and another to select | Both passed 77 of 85 questions. Two calls were better for several requests in one question, but took 5.7 s instead of 3.3 s and need two prompts. |
 | 69 | The eval is centred on what the patient was receiving at T and what was known at K, with at least three questions for each topic. Questions about the assignment data name only message IDs | An earlier version had drifted to side topics and never asked the main question. |
+| 70 | For a question about the whole medication (`overview`) or all orders (`all_orders`) the model only recognises the question, and code takes all the records | What the patient was receiving at T is the main question. When the model listed the records itself, it sometimes left out all orders. An unusual wording can still be missed. |
+| 71 | No check that the shown records are about the drug named in the question | The model once picked amoxicillin for a question about warfarin, in an early experiment. It did not happen in the final eval, and the answer names the drug it shows. Listed in the README as a possible improvement. |
 
 ## Open
 
 Questions the assignment leaves to us. Settle each one when the work reaches it.
 
-- Whether code should warn when the question names a drug and the selected records are about another one. Decide by the eval: the model once picked amoxicillin for a question about warfarin
+Nothing is open now.

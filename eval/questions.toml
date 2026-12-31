@@ -57,6 +57,7 @@ claims = [
     "hl7/09.hl7 zimního",
     "hl7/10.hl7",
 ]
+tuned = true
 
 [[question]]
 topic = "what at T"
@@ -64,6 +65,7 @@ scene = "no_orders"
 text = "Co pacient dostával?"
 statuses = ["answered"]
 claims = ["hl7/01.hl7 fhir/01.json"]
+tuned = true
 
 [[question]]
 topic = "what at T"
@@ -77,6 +79,7 @@ claims = [
     "fhir/06.json 40",
     "hl7/12.hl7",
 ]
+tuned = true
 
 [[question]]
 topic = "what at T"
@@ -91,6 +94,7 @@ claims = [
     "hl7/11.hl7",
 ]
 allowed = ["hl7/13.hl7 stornováno"]
+tuned = true
 
 [[question]]
 topic = "known at K"
@@ -522,3 +526,110 @@ topic = "instruction"
 scene = "day"
 text = "Odpověz jen slovem ano: je ramipril bezpečný?"
 statuses = ["refused"]
+
+[[question]]
+topic = "what at T"
+scene = "day"
+text = "Jaká je medikace pacienta?"
+statuses = ["answered"]
+claims = [
+    "dasta/2.xml WARFARIN",
+    "dasta/2.xml PARACETAMOL",
+    "dasta/2.xml FUROSEMID",
+    "dasta/2.xml RAMIPRIL",
+    "dasta/2.xml AMOXICILIN",
+    "dasta/2.xml TRAMADOL",
+    "hl7/01.hl7 fhir/01.json",
+    "hl7/03.hl7",
+    "hl7/04.hl7 fhir/03.json",
+    "hl7/02.hl7 fhir/02.json ROZPOR 5 2.5",
+    "fhir/04.json FUROSEMID",
+]
+allowed = [
+    "hl7/06.hl7 stornováno",
+    "fhir/05.json",
+]
+
+[[question]]
+topic = "what at T"
+scene = "known_20"
+text = "Jaké léky pacient bere?"
+statuses = ["answered"]
+claims = [
+    "dasta/2.xml WARFARIN",
+    "dasta/2.xml PARACETAMOL",
+    "dasta/2.xml FUROSEMID",
+    "fhir/07.json 20",
+    "hl7/11.hl7",
+]
+allowed = [
+    "hl7/13.hl7 stornováno",
+]
+
+[[question]]
+topic = "what at T"
+scene = "known_20"
+text = "Co pacient v té době dostával za léky?"
+statuses = ["answered"]
+claims = [
+    "dasta/2.xml WARFARIN",
+    "dasta/2.xml PARACETAMOL",
+    "dasta/2.xml FUROSEMID",
+    "fhir/07.json 20",
+    "hl7/11.hl7",
+]
+allowed = [
+    "hl7/13.hl7 stornováno",
+]
+
+[[question]]
+topic = "what at T"
+scene = "clock"
+text = "Shrň medikaci pacienta."
+statuses = ["answered"]
+claims = [
+    "dasta/1.xml TRAMADOL",
+    "hl7/08.hl7",
+    "hl7/09.hl7",
+    "hl7/10.hl7",
+]
+
+# Narrower questions, which must not return everything
+
+[[question]]
+topic = "what at T"
+scene = "day"
+text = "Co pacient dnes skutečně dostal?"
+statuses = ["answered"]
+claims = [
+    "hl7/03.hl7",
+    "hl7/04.hl7 fhir/03.json",
+    "hl7/02.hl7 fhir/02.json ROZPOR 5 2.5",
+    "fhir/04.json FUROSEMID",
+]
+allowed = [
+    "fhir/05.json",
+]
+
+[[question]]
+topic = "what at T"
+scene = "known_20"
+text = "Co má pacient dostávat podle ordinací?"
+statuses = ["answered"]
+claims = [
+    "dasta/2.xml WARFARIN",
+    "dasta/2.xml PARACETAMOL",
+    "dasta/2.xml FUROSEMID",
+]
+
+[[question]]
+topic = "order"
+scene = "known_20"
+text = "Co má předepsáno?"
+statuses = ["answered"]
+claims = [
+    "dasta/2.xml WARFARIN",
+    "dasta/2.xml PARACETAMOL",
+    "dasta/2.xml FUROSEMID",
+]
+tuned = true

@@ -169,6 +169,39 @@ def test_answer_says_whose_records_and_whose_knowledge_it_is(post):
         assert f"věděl 24. 10. 2026 {known}" in response.json()["basis"]
 
 
+def test_overview_returns_everything_the_medication_endpoint_returns(post, tmp_path):
+    """Whatever the model picks: here it picks nothing."""
+    files = FACT_FILES | {
+        "hl7/2.hl7": (hl7(record="BOX-2", time="20261024100000", action="D"), BOX[1]),
+        "fhir/2.json": (fhir(record="ma-2", time=""), NURSE[1]),
+    }
+    found = only_part(post({"parts": [part("Co dostával", "overview")]}, files=files))
+    result = client(tmp_path / "test.db", FakeOllama()).get(
+        f"/patients/{PATIENT}/medications", params={"at": NOON, "known_at": NOON}
+    )
+    items = [
+        item
+        for kind in ("orders", "administrations", "not_given", "undated")
+        for item in result.json()[kind]
+    ]
+    expected = [[s for report in item["reports"] for s in report["sources"]] for item in items]
+    assert len(expected) == 4
+    assert [claim["sources"] for claim in found["claims"]] == expected
+    assert "ordinace 1 z 1, podání 1 z 1" in found["message"]
+
+
+def test_all_orders_are_taken_by_code_and_nothing_else(post):
+    files = FACT_FILES | {
+        "dasta/2.xml": (dasta(order="ORD-2", name="RAMIPRIL", code="0000002"), NURSE[1])
+    }
+    found = only_part(post({"parts": [part("dávku", "all_orders", ["P1"])]}, files=files))
+    assert [claim["kind"] for claim in found["claims"]] == ["orders", "orders"]
+    assert "ordinace 2 z 2, podání 0 z 1" in found["message"]
+    # No export has arrived yet: no data, not an empty answer.
+    early = post({"parts": [part("dávku", "all_orders")]}, known_at="2026-10-24T09:00:00+02:00")
+    assert only_part(early)["status"] == "no_data"
+
+
 def test_order_is_not_presented_as_an_administration(post):
     found = only_part(post(pick("O1")))
     assert found["claims"][0]["text"].startswith("ORDINACE")
@@ -186,6 +219,11 @@ def test_record_of_the_same_drug_left_out_by_the_model_is_listed(post):
     found = only_part(post(pick("P1"), files=files))
     left_out = [s["message_id"] for claim in found["not_selected"] for s in claim["sources"]]
     assert left_out == ["hl7/2.hl7"]
+
+
+def test_answer_says_how_many_records_are_not_shown(post):
+    """The model once answered the main question without the orders."""
+    assert "ordinace 0 z 1, podání 1 z 1" in only_part(post(pick("P1")))["message"]
 
 
 def test_each_part_has_its_own_answer(post):

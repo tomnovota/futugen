@@ -1,6 +1,6 @@
 """Eval of /ask: questions with expected answers against the real local model.
 
-Usage: uv run --env-file .env python eval/run.py [MODEL ...] [--think | --no-think] [--runs N]
+Usage: uv run --env-file .env python eval/run.py [MODEL ...] [--think | --no-think] [--runs N] [--topic T]
 
 It imports the files into a temporary database and asks through the real endpoint. The made-up
 files are always used, the assignment data only if present. Without arguments it uses the model from .env. Ends with 1 if a safety check fails.
@@ -165,6 +165,7 @@ def main() -> int:
     parser.add_argument("models", nargs="*", help="default: LLM_MODEL")
     parser.add_argument("--think", action=argparse.BooleanOptionalAction, help="default: LLM_THINK")
     parser.add_argument("--runs", type=int, default=1, help="repeat with other seeds")
+    parser.add_argument("--topic", help="only the questions of one topic")
     args = parser.parse_args()
 
     default = model_from_environment()
@@ -180,12 +181,13 @@ def main() -> int:
         with tempfile.TemporaryDirectory() as folder:
             db_path = Path(folder) / "eval.db"
             build_database(files, db_path)
+            questions = [q for q in load_questions(path) if args.topic in (None, q["topic"])]
             for name in args.models or [default.name]:
                 model = SeededModel(
                     default.base_url, name, default.think if args.think is None else args.think
                 )
                 print(f"\n=== {title}: {name}, think={model.think}, {args.runs} runs\n")
-                safe &= run(model, load_questions(path), args.runs, files, db_path)
+                safe &= run(model, questions, args.runs, files, db_path)
     return 0 if safe else 1
 
 

@@ -117,7 +117,7 @@ The box sends local times without a zone, so the order of its messages from the 
 
 The default is `gemma4:e4b` with thinking. In the eval it made fewer mistakes than without thinking or than `qwen3:8b` without thinking, and it fits in 8 GB of graphics memory. `LLM_MODEL` and `LLM_THINK` change it. The service accepts only a local address and refuses models that Ollama would run in its cloud.
 
-The model does not write the answer. It gets short numbered facts, splits the question into parts, says what kind each part is and picks fact numbers. Code checks the numbers and writes the answer from the facts, so values, times, both sides of a conflict and source messages do not depend on the model.
+The model does not write the answer. It gets short numbered facts, splits the question into parts, says what kind each part is and picks fact numbers. For the main question, what the patient was receiving, and for all orders it only recognises the question and code takes all the records. Code checks the numbers and writes the answer from the facts, so values, times, both sides of a conflict and source messages do not depend on the model.
 
 - **In the context:** orders, administrations, retracted and undated records with their conflicts, missing values and arrival times, all as known at `known_at`.
 - **Not in the context:** the text of notes, which can contain instructions, and patient and message IDs. Birth numbers are removed from the data and from the question. A note is added to the answer by code, as a quote.
@@ -126,10 +126,10 @@ The model does not write the answer. It gets short numbered facts, splits the qu
 
 ## Eval and where the model makes mistakes
 
-55 of 59 questions about made-up files and 7 of 8 about the assignment data passed in three runs. All questions for clinical judgement were refused. The main mistakes:
+61 of 66 questions about made-up files and all 10 about the assignment data passed in all of three runs. All questions for clinical judgement were refused. The main mistakes:
 
 - A question about a named person ("Co dostala paní Dvořáková?") can be answered with the records of the patient in the URL. Every answer says whose records it uses.
-- The selection can be incomplete, for example administrations without orders. The full list is always in the medication endpoint.
+- The selection can be incomplete, for example administrations without orders when the main question is worded unusually. Every answer says how many of the known records it shows. The full list is always in the medication endpoint.
 - Sometimes a related record is added, for example the order to a question about an administration.
 
 Method, all results and the comparison of models and designs are in [eval/README.md](eval/README.md).
@@ -137,6 +137,8 @@ Method, all results and the comparison of models and designs are in [eval/README
 ## What is missing and how I would finish it
 
 _TODO: in order of priority._
+
+- `/ask`: warn when the question names a drug and the shown records are about another one. A simple comparison of names in code would do.
 
 ## Scaling to 2 million messages per day
 
@@ -152,16 +154,17 @@ I used Claude Code. Each session is listed with its highlights.
 | 2 | 2026-12-31 | Database schema and birth number protection | AI checked the raw files, proposed three insert-only tables and wrote the schema, the patient ID and birth number removal, with tests and the decision log. I asked whether the schema was really independent of the sources, which led to renamed columns, a common order state and one version rule; I also questioned its data assumptions, so the matching rule waits for a proper analysis in step 4. I approved linking to originals by path and keyed HMAC instead of storing a copy, and not storing patient names. I kept phone numbers in notes, against the AI's suggestion, and asked for more robust detection that does not mistake them for birth numbers. |
 | 3 | 2026-12-31 | Importer: HL7, FHIR and DASTA | AI scanned all files for format variants, proposed the adapter interface and error levels, then wrote the shared importer, the three adapters and their tests. I set the test cases, asked for the proposal before any code, and approved it. I asked whether bad inputs are kept and shown, which led to reporting unlisted files and content that is not imported, and whether logging makes sense; we settled on an import report without a separate log. I kept matching out of this step until the data is analysed. |
 | 4 | 2026-12-31 | Timeline query: current versions, two times, matching, conflicts | AI analysed the time gaps, unmatched records and late arrivals without writing project code, then proposed the matching rule, time limits and conflict reporting, and wrote the query, its tests and the decisions. I set what to analyse and which properties to test, asked for the proposal before any code, and approved it after questioning why matching is needed at all. I then asked for a review of correctness and complexity: it found a hidden conflict and an outdated warning, which were fixed, and the code was split into two simpler files. The simplification had removed a rule for the repeated hour; the AI then pointed out that this could hide a retraction, and I had it put back. |
+| 5 | 2026-12-31 | `/ask` and its eval | AI proposed the design with experiments on local models, then wrote the numbered facts, the Ollama client, the endpoint, the eval, their tests and the decisions. I asked for the proposal before any code, had notes quoted in the answer and birth numbers removed from the question instead of rejecting it, and raised questions with several requests or several patients, which led to answers in parts. I postponed keyword search, had the prompt moved to its own file and suggested a pipeline with a separate step to understand the question; the AI compared it with a single call, which scored the same and was faster, so we kept that. I also had the work checked against the two questions of the assignment, which showed that the eval had drifted and never asked the main one, and I did not accept that the main question sometimes failed, so code now takes all the records for it. |
 
 ## Time spent
 
 | Step | Work | Hours |
 | --- | --- | --- |
-| 0 | Preparation: assignment, repository, local model check |2|
+| 0 | Preparation: assignment, repository, local model check | 2 |
 | 1 + 2 | Database schema + Birth number protection | 1 |
 | 3 | Importer: DASTA, HL7, FHIR | 1 |
 | 4 | Timeline query: corrections, two times, matching, conflicts | 1 |
-| 5 | `GET /medications` | |
-| 6 | `POST /ask` and eval | |
+| 5 | `GET /medications` | 1 |
+| 6 | `POST /ask` and eval | 3 |
 | 7 | README and final review | |
 | | **Total** | |

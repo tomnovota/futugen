@@ -1,6 +1,7 @@
 """Answer a question from the facts of one patient.
 
 The model splits the question into parts, says what kind each part is and picks fact numbers.
+For a question about the whole medication or about all orders, code takes all of them.
 Code checks the reply and writes the answer from the facts. The only words of the model that
 can reach the user are the label of a part, and only if they are the user's own words.
 """
@@ -17,6 +18,7 @@ from medtimeline.llm import InvalidReply, LocalModel, Reply
 log = logging.getLogger(__name__)
 
 MAX_PARTS = 6
+PART_KINDS = ("overview", "all_orders", "facts", "judgement", "other_patient")
 SEEDS = (0, 1)  # one more attempt after an invalid reply
 
 # The facts of the patient are added after it.
@@ -99,7 +101,7 @@ def _schema(ids: list[str]) -> dict:
         "type": "object",
         "properties": {
             "text": {"type": "string"},
-            "kind": {"type": "string", "enum": ["facts", "judgement", "other_patient"]},
+            "kind": {"type": "string", "enum": list(PART_KINDS)},
             # Without a limit a model can repeat one number until it runs out of tokens.
             "facts": {
                 "type": "array",
@@ -120,7 +122,7 @@ def _checked(reply: Reply, ids: set[str]) -> list[dict]:
         parts = reply.content["parts"]
         valid = bool(parts) and all(
             isinstance(part["text"], str)
-            and part["kind"] in ("facts", "judgement", "other_patient")
+            and part["kind"] in PART_KINDS
             and isinstance(part["facts"], list)
             and set(part["facts"]) <= ids
             for part in parts
@@ -133,14 +135,20 @@ def _checked(reply: Reply, ids: set[str]) -> list[dict]:
 
 
 def _part(number: int, part: dict, facts: list[Fact], question: str, result: dict) -> dict:
-    # The order of the facts, each once. Numbers picked for a refused part are not used.
-    picked = [fact for fact in facts if part["kind"] == "facts" and fact.id in part["facts"]]
+    if part["kind"] == "overview":
+        picked = facts  # the main question must not depend on the model listing everything
+    elif part["kind"] == "all_orders":
+        picked = [fact for fact in facts if fact.kind == "orders"]
+    elif part["kind"] == "facts":
+        picked = [fact for fact in facts if fact.id in part["facts"]]  # in order, each once
+    else:
+        picked = []
     if part["kind"] == "judgement":
         status, message = "refused", REFUSED
     elif part["kind"] == "other_patient":
         status, message = "other_patient", OTHER_PATIENT
     elif picked:
-        status, message = "answered", _summary(picked)
+        status, message = "answered", _summary(picked, facts)
     else:
         status, message = "no_data", _no_data(result)
     own_words = _is_from(part["text"], question)
@@ -160,11 +168,18 @@ def _is_from(text: str, question: str) -> bool:
     return bool(words) and all(word in rest for word in words)  # "in" moves rest forward
 
 
-def _summary(picked: list[Fact]) -> str:
-    """Never "given 2 times": the model may have left a record out."""
-    kinds = [fact.kind for fact in picked]
-    counts = [f"{name} {kinds.count(kind)}" for kind, name in KINDS.items() if kind in kinds]
-    text = f"Vybrané záznamy: {', '.join(counts)}."
+def _summary(picked: list[Fact], facts: list[Fact]) -> str:
+    """Counts out of all known records, so that the user sees what is not shown.
+
+    Never "given 2 times": the model may have left a record out.
+    """
+    kinds, known = [fact.kind for fact in picked], [fact.kind for fact in facts]
+    counts = [
+        f"{name} {kinds.count(kind)} z {known.count(kind)}"
+        for kind, name in KINDS.items()
+        if kind in known
+    ]
+    text = f"Zobrazeno ze známých záznamů: {', '.join(counts)}."
     if set(kinds) == {"orders"}:
         text += " Ordinace neznamená, že byl lék podán."
     return text
