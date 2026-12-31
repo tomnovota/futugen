@@ -51,11 +51,17 @@
 | 45 | API errors name a parameter, never its value. The trailing-slash redirect and the access log are off | Someone may send a birth number by mistake, and both would repeat the URL. |
 | 46 | Each request opens the database read-only and reads in one transaction. The server does not start without a database | An import cannot mix two states in one answer. A new empty database would look like "no medication". |
 | 47 | `python -m medtimeline.identity` prints the patient ID for a birth number typed as hidden input | The API needs the ID. An argument would stay in the shell history. |
+| 48 | In `/ask` the model only splits the question, says what kind each part is and picks fact numbers. Code writes every sentence about the patient | Values, times, conflicts and "order or administration" cannot be wrong or judged by the model. In an experiment a model that wrote cited sentences also wrote a judgement with valid citations. The cost is an answer that reads like a record. A wrong or incomplete selection is still possible. |
+| 49 | The model gets short facts in Czech made from the result of `medications()`, the same lines the user gets. A missing drug name is taken only from a record with the same code in that result, and it is marked | The raw JSON does not fit. Nurse records often have only a code, and a name from outside the result could come from a later message. |
+| 50 | The text of a note never goes to the model. A fact says that a note exists, and code adds the text to the answer as a labelled quote | A note can contain instructions. The cost is that the model cannot search in notes. |
+| 51 | A birth number in the question is removed before the model and the answer says so | It must not reach the model, the answer or a log. The notice says that the answer concerns the patient in the URL, because the number may belong to someone else. |
+| 52 | A question can have several parts, each with its own status: answered, no data or refused | One common list would silently skip the part without data. |
+| 53 | `/ask` answers only for the patient in the URL. A part about someone else gets no facts | No names are stored, so the other person cannot be identified, and this patient's records must not look like theirs. Facts are built for one patient at a time, so an endpoint for several could call it for each. |
+| 54 | The model is chosen by the eval after the service around it is finished | The choice should be measured with the real prompt and checks. |
 
 ## Open
 
 Questions the assignment leaves to us. Settle each one when the work reaches it.
 
-- Response format of `/ask`
-- How `/ask` verifies citations and refuses clinical questions
+- Exact response format and errors of `/ask`
 - Which local model
