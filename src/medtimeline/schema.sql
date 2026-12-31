@@ -35,11 +35,13 @@ CREATE TABLE IF NOT EXISTS order_version (
     dosing              TEXT,
     route               TEXT,
     valid_from          TEXT,
-    valid_to            TEXT,               -- NULL = no end
+    valid_to            TEXT,               -- NULL = no end, unless valid_to_unknown
+    valid_to_unknown    INTEGER NOT NULL DEFAULT 0 CHECK (valid_to_unknown IN (0, 1)),
     recorded_at         TEXT,               -- entered in the source, not when we learned it
     PRIMARY KEY (message_id, item_no),
     CHECK (valid_from GLOB '????-??-??T??:??:??.??????Z'),
     CHECK (valid_to GLOB '????-??-??T??:??:??.??????Z'),
+    CHECK (valid_to IS NULL OR valid_to_unknown = 0),
     CHECK (recorded_at GLOB '????-??-??T??:??:??.??????Z')
 ) STRICT;
 

@@ -16,15 +16,16 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
-from medtimeline.adapters import fhir, hl7
+from medtimeline.adapters import dasta, fhir, hl7
 from medtimeline.db import open_db, to_utc_text
 from medtimeline.identity import patient_id, protect_id, remove_birth_numbers
-from medtimeline.parsed import Administration, ParsedMessage, UnreadableMessage
+from medtimeline.parsed import Administration, Order, ParsedMessage, UnreadableMessage
 
 HOSPITAL_ZONE = ZoneInfo("Europe/Prague")
 
 # The first folder of the manifest path decides the source and its adapter.
 ADAPTERS: dict[str, Callable[[bytes], ParsedMessage]] = {
+    "dasta": dasta.parse,
     "fhir": fhir.parse,
     "hl7": hl7.parse,
 }
@@ -169,7 +170,8 @@ def _import_file(
     created_at, created_at_ambiguous = resolve_time(message.created_at, received_at)
     if message.created_at and created_at is None:
         problems.append("message: creation time does not exist")
-    rows = [
+    orders = [_order_row(item, received_at, key, problems) for item in message.orders]
+    administrations = [
         _administration_row(item, received_at, key, problems) for item in message.administrations
     ]
 
@@ -185,9 +187,37 @@ def _import_file(
         content_hmac=content_hmac,
         error="; ".join(problems) or None,
     )
-    for row in rows:
+    for row in orders:
+        _insert(conn, "order_version", message_id=path, **row)
+    for row in administrations:
         _insert(conn, "administration_version", message_id=path, **row)
     report.imported += 1
+
+
+def _order_row(item: Order, received_at: datetime, key: bytes, problems: list[str]) -> dict:
+    where = f"order {item.item_no}"
+    times = {}
+    for name in ("valid_from", "valid_to", "recorded_at"):
+        moment = getattr(item, name)
+        times[name], _ = resolve_time(moment, received_at)
+        if moment and times[name] is None:
+            problems.append(f"{where}: time does not exist")
+    return {
+        "item_no": item.item_no,
+        "order_id": _clean_id(item.order_id, key),
+        "version_no": item.version_no,
+        "state": item.state,
+        "status_raw": _clean(item.status_raw),
+        "patient_id": _patient(item.birth_number, key, where, problems),
+        "hospital_patient_id": _clean_id(item.hospital_patient_id, key),
+        "sukl_code": _sukl_code(item.sukl_code_raw, where, problems),
+        "sukl_code_raw": _clean(item.sukl_code_raw),
+        "drug_name": _clean(item.drug_name),
+        "dosing": _clean(item.dosing),
+        "route": _clean(item.route),
+        **times,
+        "valid_to_unknown": item.valid_to_unknown or bool(item.valid_to and not times["valid_to"]),
+    }
 
 
 def _administration_row(

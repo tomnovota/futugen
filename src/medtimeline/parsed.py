@@ -14,6 +14,25 @@ class UnreadableMessage(Exception):
 
 
 @dataclass
+class Order:
+    item_no: int  # position in the message, from 1
+    order_id: str
+    version_no: int | None
+    state: str  # active, ended or other
+    status_raw: str
+    birth_number: str | None = field(repr=False)
+    hospital_patient_id: str | None
+    sukl_code_raw: str | None
+    drug_name: str | None
+    dosing: str | None
+    route: str | None
+    valid_from: datetime | None
+    valid_to: datetime | None
+    valid_to_unknown: bool  # tells an unreadable end from "no end"
+    recorded_at: datetime | None
+
+
+@dataclass
 class Administration:
     item_no: int  # position in the message, from 1
     record_id: str
@@ -35,5 +54,6 @@ class Administration:
 class ParsedMessage:
     native_id: str | None = None
     created_at: datetime | None = None
+    orders: list[Order] = field(default_factory=list)
     administrations: list[Administration] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)

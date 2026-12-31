@@ -70,6 +70,36 @@ def fhir(
     return json.dumps(resource).encode()
 
 
+def dasta(
+    *,
+    export="E1",
+    created="2026-10-24T23:00:00+02:00",
+    birth_number=BIRTH_NUMBER,
+    hospital_id="FM-1",
+    order="ORD-1",
+    version="1",
+    status="platna",
+    code="0094114",
+    name="WARFARIN",
+    dosing="1-0-0-0",
+    route="p.o.",
+    start="2026-10-20T08:00:00+02:00",
+    end="",
+    recorded="2026-10-20T07:50:00+02:00",
+):
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<dasta xmlns="urn:cz-mzcr:ns:dasta:ds4:ds_dasta" id_soubor="{export}" dat_vb="{created}">
+  <is icz="1"><ip id_pac="{hospital_id}" rodcis="{birth_number}">
+    <jmeno>{birth_number}</jmeno>
+    <ordinace id="{order}" verze="{version}" stav="{status}">
+      <kod_sukl>{code}</kod_sukl><nazev>{name}</nazev><davkovani>{dosing}</davkovani>
+      <cesta>{route}</cesta><platnost_od>{start}</platnost_od><platnost_do>{end}</platnost_do>
+      <zapsano>{recorded}</zapsano>
+    </ordinace>
+  </ip></is>
+</dasta>""".encode()
+
+
 def write(data_dir, files, listed=None):
     """files: path -> (content, arrival time). Only the listed paths go to the manifest."""
     lines = ["soubor;prijato"]
@@ -129,6 +159,11 @@ FILES = {
     "fhir/2.json": (fhir(), "2026-10-24T11:02:00+02:00"),
     "fhir/3.json": (fhir(record="ma-2", status="new-status"), RECEIVED),
     "fhir/4.json": (b"{", RECEIVED),
+    # DASTA: the same version with another state, a newer version and a broken file
+    "dasta/1.xml": (dasta(), "2026-10-24T23:00:43+02:00"),
+    "dasta/2.xml": (dasta(status="ukoncena"), "2026-10-25T23:00:40+01:00"),
+    "dasta/3.xml": (dasta(version="2", status="nova"), "2026-10-26T23:00:40+01:00"),
+    "dasta/4.xml": (b"<dasta>", RECEIVED),
 }
 
 
@@ -181,6 +216,32 @@ def test_both_sources_give_the_same_patient_code_and_time_format(conn, load):
     assert (nurse["sukl_code_raw"], box["sukl_code_raw"]) == ("94114", "0094114")
     assert nurse["administered_at"] == "2026-10-24T06:07:00.000000Z"
     assert box["administered_at"] == "2026-10-24T06:05:00.000000Z"
+
+
+def test_every_export_keeps_its_own_row_for_an_order(conn, load):
+    load({path: FILES[path] for path in ("dasta/3.xml", "dasta/2.xml", "dasta/1.xml")})
+    stored = conn.execute("SELECT version_no, state FROM order_version ORDER BY message_id")
+    assert [tuple(row) for row in stored] == [(1, "active"), (1, "ended"), (2, "other")]
+
+
+def test_order_is_stored_in_the_common_form(conn, load):
+    message = dasta(start="2026-10-25T02:30:00+01:00")
+    load({"dasta/1.xml": (message, "2026-10-25T23:00:00+01:00"), "hl7/1.hl7": (hl7(), RECEIVED)})
+    [order] = conn.execute("SELECT * FROM order_version")
+    [administration] = rows(conn)
+    for column in ("patient_id", "sukl_code", "order_id"):
+        assert order[column] == administration[column]
+    assert order["valid_from"] == "2026-10-25T01:30:00.000000Z"
+    assert (order["valid_to"], order["valid_to_unknown"]) == (None, 0)
+    assert (order["dosing"], order["hospital_patient_id"]) == ("1-0-0-0", "FM-1")
+
+
+@pytest.mark.parametrize("end", ["zítra", "2026-10-25", "0001-01-01T00:00:00+02:00"])
+def test_unreadable_end_does_not_look_like_no_end(conn, load, end):
+    report = load({"dasta/1.xml": (dasta(end=end), RECEIVED)})
+    [order] = conn.execute("SELECT * FROM order_version")
+    assert (order["valid_to"], order["valid_to_unknown"]) == (None, 1)
+    assert len(report.problems) == 1
 
 
 @pytest.mark.parametrize(
@@ -344,6 +405,24 @@ def test_no_readable_birth_number_after_fhir_import(conn, load, tmp_path, number
         assert number.encode() not in raw and BIRTH_NUMBER.encode() not in raw
     [note] = [row["note"] for row in rows(conn) if row["message_id"] == "fhir/note.json"]
     assert note == f"Pacient (rč {MARKER}) užil s jídlem."
+
+
+@pytest.mark.parametrize("number", ["0001011234", "000101/1234", "000101 / 1234"])
+def test_no_readable_birth_number_after_dasta_import(conn, load, tmp_path, number):
+    names = ["export", "created", "birth_number", "hospital_id", "order", "version", "status"]
+    names += ["code", "name", "dosing", "route", "start", "end", "recorded"]
+    files = {f"dasta/{n}.xml": (dasta(**{n: number}), RECEIVED) for n in names}
+    files["dasta/broken.xml"] = (number.encode(), RECEIVED)
+    report = load(files)
+    assert report.imported == len(files)
+
+    assert BIRTH_NUMBER not in squeezed("\n".join(conn.iterdump()))
+    assert BIRTH_NUMBER not in squeezed(repr(report))
+    for file in tmp_path.glob("test.db*"):
+        raw = file.read_bytes()
+        assert number.encode() not in raw and BIRTH_NUMBER.encode() not in raw
+    patients = {row["patient_id"] for row in conn.execute("SELECT patient_id FROM order_version")}
+    assert patients == {patient_id(BIRTH_NUMBER, KEY)}
 
 
 def test_different_ids_with_birth_numbers_stay_different(conn, load):

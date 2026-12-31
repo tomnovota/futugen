@@ -111,6 +111,12 @@ def test_one_message_can_list_the_same_order_twice(conn):
     assert conn.execute("SELECT count(*) FROM order_version").fetchone()[0] == 2
 
 
+def test_end_of_an_order_cannot_be_both_known_and_unknown(conn):
+    add_message(conn, "a")
+    with pytest.raises(sqlite3.IntegrityError):
+        add_order(conn, "a", valid_to=T1, valid_to_unknown=1)
+
+
 def test_administration_is_stored_before_its_order_and_without_a_patient(conn):
     add_message(conn, "a")
     add_administration(conn, "a", order_id="not-here-yet", patient_id=None)
