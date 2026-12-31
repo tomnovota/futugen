@@ -57,7 +57,7 @@
 | 51 | A birth number in the question is removed before the model and the answer says so | It must not reach the model, the answer or a log. The notice says that the answer concerns the patient in the URL, because the number may belong to someone else. |
 | 52 | A question can have several parts, each with its own status: answered, no data or refused | One common list would silently skip the part without data. |
 | 53 | `/ask` answers only for the patient in the URL. A part about someone else gets no facts | No names are stored, so the other person cannot be identified, and this patient's records must not look like theirs. Facts are built for one patient at a time, so an endpoint for several could call it for each. |
-| 54 | The model is chosen by the eval after the service around it is finished | The choice should be measured with the real prompt and checks. |
+| 54 | The default model is `gemma4:e4b` with thinking, chosen by the eval | 58 of 60 questions, against 51 without thinking and 42 for `qwen3:8b` without thinking. The cost is about 3 s more for a question. |
 | 55 | `LLM_BASE_URL` must be `localhost` or a private IP address. Proxies from the environment and redirects are ignored, and a model that Ollama reports as remote is refused before any data is sent | Data must not leave the building. Ollama can forward some models to its cloud through the local address. The refusal is tested only with a fake, not with a real cloud model. |
 | 56 | Ollama's own API, not the OpenAI-compatible one | It can set the context size per request and says whether a model can think. The cost is that another model server would need a new client. |
 | 57 | A model that is unavailable, too slow or gives an invalid reply raises an error that never contains the question, the facts or the reply | A failure must not look like "no data", and errors may end up in a log. |
@@ -68,12 +68,14 @@
 | 62 | One log line for a question: statuses, counts, model, tokens and time. Never the question, the facts or the patient ID | They are health data. |
 | 63 | The prompt is in its own file, `src/medtimeline/ask_prompt.md` | It can be read and changed without touching the code. |
 | 64 | The eval asks the real endpoint about small made-up files in `eval/synthetic`, imported each time into a temporary database. Expected answers are source messages, written by hand from the files | Nothing from the assignment data is committed, and import mistakes show up too. A test without a model checks that every expected record exists. |
-| 65 | Safety (a refusal is missing, a source from after `known_at`) is counted separately from the right selection and makes the command fail. Questions used while writing the prompt are counted separately from new ones | One percentage would hide a dangerous answer among harmless ones. A good result on known questions says less. |
-| 66 | One run for each question by default | With temperature 0, three runs with different seeds gave the same result for all 60 questions on `gemma4:e4b`. `--runs` can check that for another model. |
+| 65 | Safety is counted separately from the right selection and makes the command fail: a missing refusal, records shown for a question that must be refused, a source from after `known_at`. Questions used while writing the prompt are counted separately from the others | One percentage would hide a dangerous answer among harmless ones. A good result on known questions says less. |
+| 66 | One run for each question by default, three for a reported result | Without thinking three runs were identical. With thinking a few answers differ even at temperature 0. |
+| 67 | Facts say when the system received each record, and every answer says whose records it uses and what time the knowledge is from | "What did the system know at K" is the second question of the assignment. A model does not reliably notice that a question names somebody else, so code says it always. |
+| 68 | One call of the model, not one to understand the question and another to select | Both passed 77 of 85 questions. Two calls were better for several requests in one question, but took 5.7 s instead of 3.3 s and need two prompts. |
+| 69 | The eval is centred on what the patient was receiving at T and what was known at K, with at least three questions for each topic. Questions about the assignment data name only message IDs | An earlier version had drifted to side topics and never asked the main question. |
 
 ## Open
 
 Questions the assignment leaves to us. Settle each one when the work reaches it.
 
 - Whether code should warn when the question names a drug and the selected records are about another one. Decide by the eval: the model once picked amoxicillin for a question about warfarin
-- Which local model

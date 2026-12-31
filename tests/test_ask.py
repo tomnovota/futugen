@@ -156,6 +156,19 @@ def test_conflict_has_both_values_and_both_sources(post):
     assert {s["message_id"] for s in claim["sources"]} == {"hl7/1.hl7", "fhir/1.json"}
 
 
+def test_answer_says_whose_records_and_whose_knowledge_it_is(post):
+    """The example from the assignment: given at 8:05, received at 15:30, asked at 14:00."""
+    files = {"hl7/1.hl7": (hl7(), "2026-10-24T15:30:00+02:00")}
+    at = "2026-10-24T14:00:00+02:00"
+    before = post(files=files, at=at, known_at=at)
+    assert "co systém věděl 24. 10. 2026 14:00, se odpověď nenašla" in only_part(before)["message"]
+    after = post(pick("P1"), files=files, at=at, known_at="2026-10-24T15:30:00+02:00")
+    assert "přijato 24. 10. 2026 15:30" in only_part(after)["claims"][0]["text"]
+    for response, known in ((before, "14:00"), (after, "15:30")):
+        assert "pacientovi z adresy požadavku" in response.json()["basis"]
+        assert f"věděl 24. 10. 2026 {known}" in response.json()["basis"]
+
+
 def test_order_is_not_presented_as_an_administration(post):
     found = only_part(post(pick("O1")))
     assert found["claims"][0]["text"].startswith("ORDINACE")
@@ -208,7 +221,7 @@ def test_no_facts_means_no_data_without_the_model(post):
     response = post(patient="0" * 64, known_at="2026-10-24T08:00:00+02:00")
     found = only_part(response)
     assert (found["status"], found["claims"]) == ("no_data", [])
-    assert "Žádný export ordinací zatím nedorazil" in found["message"]
+    assert "Žádný export ordinací do té doby nedorazil" in found["message"]
     assert response.json()["patient_known"] is False
     assert post.fake.requests == []
 

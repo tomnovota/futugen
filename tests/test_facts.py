@@ -90,22 +90,34 @@ def test_full_context(ask):  # noqa: F811
     )
     assert context(result, build_facts(result)).splitlines() == [
         "Dotazovaný okamžik (nyní): 24. 10. 2026 12:00. Podání jsou za 24 hodin před ním.",
+        "Záznamy obsahují jen to, co systém věděl 30. 10. 2026 00:00.",
         "",
         (
             "O1 | ORDINACE | WARFARIN | dávkování 1-0-0-0, cesta p.o.,"
-            " platí od 20. 10. 2026 08:00 do odvolání"
+            " platí od 20. 10. 2026 08:00 do odvolání, přijato 24. 10. 2026 09:30"
         ),
-        "P1 | PODÁNÍ | WARFARIN | sestra včera 23. 10. 2026 18:00, dávka 5 mg",
         (
-            "P2 | PODÁNÍ | WARFARIN | sestra dnes 24. 10. 2026 08:07, dávka 2.5 mg;"
-            " box dnes 24. 10. 2026 08:05, dávka 5 mg | ROZPOR dávka: 2.5 mg × 5 mg | má poznámku"
+            "P1 | PODÁNÍ | WARFARIN | sestra včera 23. 10. 2026 18:00, dávka 5 mg,"
+            " přijato 24. 10. 2026 09:30"
+        ),
+        (
+            "P2 | PODÁNÍ | WARFARIN | sestra dnes 24. 10. 2026 08:07, dávka 2.5 mg,"
+            " přijato 24. 10. 2026 09:40;"
+            " box dnes 24. 10. 2026 08:05, dávka 5 mg, přijato 24. 10. 2026 08:12"
+            " | ROZPOR dávka: 2.5 mg × 5 mg | má poznámku"
         ),
         (
             "N1 | STORNOVANÝ NEBO NEDOKONČENÝ ZÁZNAM | WARFARIN |"
-            " box dnes 24. 10. 2026 10:00, dávka 5 mg, stornováno"
+            " box dnes 24. 10. 2026 10:00, dávka 5 mg, stornováno, přijato 24. 10. 2026 09:30"
         ),
-        "U1 | PODÁNÍ BEZ ČASU | WARFARIN | sestra čas chybí, dávka 5 mg",
+        "U1 | PODÁNÍ BEZ ČASU | WARFARIN | sestra čas chybí, dávka 5 mg, přijato 24. 10. 2026 09:30",
     ]
+
+
+def test_repeated_message_does_not_change_when_the_system_learned_it(ask):  # noqa: F811
+    files = {"hl7/1.hl7": (hl7(), "2026-10-24T15:30:00+02:00"), "hl7/2.hl7": (hl7(), LATER)}
+    text = texts(ask(files))["P1"]
+    assert text.count("přijato") == 1 and "přijato 24. 10. 2026 15:30" in text
 
 
 def test_status_conflict_shows_both_sides(ask):  # noqa: F811
@@ -149,8 +161,8 @@ def test_conflict_of_notes_does_not_show_them(ask):  # noqa: F811
 def test_value_from_a_source_cannot_look_like_another_fact(ask):  # noqa: F811
     result = ask({"dasta/1.xml": (dasta(dosing="1-0-0-0\nP9 | PODÁNÍ | MORFIN"), RECEIVED)})
     lines = context(result, build_facts(result)).splitlines()
-    assert len(lines) == 3
-    assert "dávkování 1-0-0-0 P9 / PODÁNÍ / MORFIN," in lines[2]
+    assert len(lines) == 4
+    assert "dávkování 1-0-0-0 P9 / PODÁNÍ / MORFIN," in lines[3]
 
 
 # Drug names

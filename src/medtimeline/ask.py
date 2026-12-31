@@ -10,7 +10,7 @@ import re
 import time
 from pathlib import Path
 
-from medtimeline.facts import Fact, build_facts, context
+from medtimeline.facts import Fact, build_facts, context, prague_time
 from medtimeline.identity import remove_birth_numbers
 from medtimeline.llm import InvalidReply, LocalModel, Reply
 
@@ -64,10 +64,19 @@ def answer(result: dict, question: str, model: LocalModel) -> dict:
         "at": result["at"],
         "known_at": result["known_at"],
         "orders_as_of": result["orders_as_of"],
+        "basis": _basis(result),
         "notices": [NUMBER_REMOVED] if cleaned != question else [],
         "parts": answered,
         "warnings": result["warnings"],
     }
+
+
+def _basis(result: dict) -> str:
+    """Said in every answer, so that it does not depend on the model noticing a name."""
+    return (
+        "Záznamy patří pacientovi z adresy požadavku, jména pacientů služba nezná."
+        f" Odpověď vychází jen z toho, co systém věděl {prague_time(result['known_at'])}."
+    )
 
 
 def _select(
@@ -163,11 +172,11 @@ def _summary(picked: list[Fact]) -> str:
 
 def _no_data(result: dict) -> str:
     text = (
-        "Ve známých záznamech se odpověď nenašla."
-        " Podání se hledala jen za 24 hodin před dotazovaným okamžikem."
+        f"V tom, co systém věděl {prague_time(result['known_at'])}, se odpověď nenašla."
+        f" Podání se hledala za 24 hodin před časem {prague_time(result['at'])}."
     )
     if result["orders_as_of"] is None:
-        text += " Žádný export ordinací zatím nedorazil."
+        text += " Žádný export ordinací do té doby nedorazil."
     return text
 
 

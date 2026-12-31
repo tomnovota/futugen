@@ -68,27 +68,41 @@ def build_facts(result: dict) -> list[Fact]:
 
 def context(result: dict, facts: list[Fact]) -> str:
     """Return everything the model is told about the patient."""
-    head = f"Dotazovaný okamžik (nyní): {_time(result['at'])}. Podání jsou za 24 hodin před ním."
-    return "\n".join([head, "", *(f"{fact.id} | {fact.text}" for fact in facts)])
+    head = [
+        f"Dotazovaný okamžik (nyní): {prague_time(result['at'])}. Podání jsou za 24 hodin před ním.",
+        f"Záznamy obsahují jen to, co systém věděl {prague_time(result['known_at'])}.",
+    ]
+    return "\n".join([*head, "", *(f"{fact.id} | {fact.text}" for fact in facts)])
 
 
 def _order(report: dict) -> str:
     # An order that ended without saying when must not look endless.
     no_end = report["status_at_export"] != "ended" and not report["valid_to_unknown"]
-    end = _time(report["valid_to"]) if report["valid_to"] else "odvolání" if no_end else "neznámo"
-    start = _time(report["valid_from"]) if report["valid_from"] else "neznámo"
+    end = (
+        prague_time(report["valid_to"])
+        if report["valid_to"]
+        else "odvolání"
+        if no_end
+        else "neznámo"
+    )
+    start = prague_time(report["valid_from"]) if report["valid_from"] else "neznámo"
     return (
         f"dávkování {_text(report['dosing'])}, cesta {_text(report['route'])},"
-        f" platí od {start} do {end}"
+        f" platí od {start} do {end}, {_arrival(report)}"
     )
 
 
 def _administration(report: dict, today: date) -> str:
     source = SOURCES.get(report["source"], report["source"])
-    time = _time(report["administered_at"], today)
+    time = prague_time(report["administered_at"], today)
     uncertain = " (čas nejistý)" if report["time_ambiguous"] else ""
     status = "" if report["status"] == "given" else f", {STATUSES[report['status']]}"
-    return f"{source} {time}{uncertain}, dávka {_dose(report['dose'])}{status}"
+    return f"{source} {time}{uncertain}, dávka {_dose(report['dose'])}{status}, {_arrival(report)}"
+
+
+def _arrival(report: dict) -> str:
+    """When the system learned this content. A repeated message does not change it."""
+    return f"přijato {prague_time(min(source['received_at'] for source in report['sources']))}"
 
 
 def _marks(item: dict) -> list[str]:
@@ -119,7 +133,7 @@ def _value(field: str, value: object) -> str:
     if field == "valid_to" and value is None:
         return "bez konce nebo neznámý"  # valid_to_unknown tells which
     if field in TIMES:
-        return _time(value)
+        return prague_time(value)
     return _text(value)
 
 
@@ -158,7 +172,7 @@ def _text(value: str | None, missing: str = "chybí") -> str:
     return " ".join(value.replace("|", "/").split()) if value else missing
 
 
-def _time(text: str | None, today: date | None = None) -> str:
+def prague_time(text: str | None, today: date | None = None) -> str:
     """Write a UTC time as Prague time. With `today`, name today and yesterday."""
     if text is None:
         return "čas chybí"

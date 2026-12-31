@@ -77,7 +77,9 @@ The model only picks records. The text of the answer is written by code from the
 
 If the model is unavailable, too slow or gives an invalid reply, the response is 503, 504 or 502, never `no_data`.
 
-Check the quality of the answers with the model from `.env` (needs only Ollama, not the assignment data):
+Every answer says in `basis` whose records it uses and what time the knowledge is from.
+
+Check the quality of the answers with the model from `.env`. Questions about the assignment data run only if it is present:
 
 ```sh
 uv run --env-file .env python eval/run.py
@@ -113,13 +115,24 @@ The box sends local times without a zone, so the order of its messages from the 
 
 ## Language model
 
-_TODO: which model and why, what goes into the context, how citations are verified._
+The default is `gemma4:e4b` with thinking. In the eval it made fewer mistakes than without thinking or than `qwen3:8b` without thinking, and it fits in 8 GB of graphics memory. `LLM_MODEL` and `LLM_THINK` change it. The service accepts only a local address and refuses models that Ollama would run in its cloud.
+
+The model does not write the answer. It gets short numbered facts, splits the question into parts, says what kind each part is and picks fact numbers. Code checks the numbers and writes the answer from the facts, so values, times, both sides of a conflict and source messages do not depend on the model.
+
+- **In the context:** orders, administrations, retracted and undated records with their conflicts, missing values and arrival times, all as known at `known_at`.
+- **Not in the context:** the text of notes, which can contain instructions, and patient and message IDs. Birth numbers are removed from the data and from the question. A note is added to the answer by code, as a quote.
+- **Checked by code:** every number exists and the reply has the right structure. An invalid reply is an error, never "no data".
+- **Cannot be checked:** whether the model picked all the right records.
 
 ## Eval and where the model makes mistakes
 
-Questions, method, results and typical mistakes are in [eval/README.md](eval/README.md).
+55 of 59 questions about made-up files and 7 of 8 about the assignment data passed in three runs. All questions for clinical judgement were refused. The main mistakes:
 
-_TODO: summary after the final model choice._
+- A question about a named person ("Co dostala paní Dvořáková?") can be answered with the records of the patient in the URL. Every answer says whose records it uses.
+- The selection can be incomplete, for example administrations without orders. The full list is always in the medication endpoint.
+- Sometimes a related record is added, for example the order to a question about an administration.
+
+Method, all results and the comparison of models and designs are in [eval/README.md](eval/README.md).
 
 ## What is missing and how I would finish it
 

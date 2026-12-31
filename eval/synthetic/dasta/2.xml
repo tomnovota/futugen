@@ -27,5 +27,19 @@
         <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
       </ordinace>
     </ip>
+    <ip id_pac="S-3" rodcis="0003031234">
+      <ordinace id="ORD-11" verze="1" stav="platna">
+        <kod_sukl>0000011</kod_sukl><nazev>WARFARIN 5MG</nazev><davkovani>1-0-0-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+      <ordinace id="ORD-12" verze="1" stav="platna">
+        <kod_sukl>0000012</kod_sukl><nazev>PARACETAMOL 500MG</nazev><davkovani>1-0-0-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+      <ordinace id="ORD-13" verze="1" stav="platna">
+        <kod_sukl>0000014</kod_sukl><nazev>FUROSEMID 40MG</nazev><davkovani>1-0-0-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+    </ip>
   </is>
 </dasta>

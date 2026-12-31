@@ -133,7 +133,7 @@ def parse_time(name: str, text: str) -> datetime:
 
 
 def model_from_environment() -> LocalModel:
-    think = os.environ.get("LLM_THINK", "false")
+    think = os.environ.get("LLM_THINK", "true")
     if think not in ("true", "false"):
         raise ValueError("LLM_THINK must be true or false")
     return LocalModel(
