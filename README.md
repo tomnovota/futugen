@@ -52,6 +52,7 @@ Claude Code:
 - profiled the data package and recorded observations in `docs/data-findings.md`
 - discussed strategy and technology choices with me
 - created the project skeleton
+- wrote and ran `eval/model_check.py`, an exploratory comparison of two local models
 
 ## Time spent
 
