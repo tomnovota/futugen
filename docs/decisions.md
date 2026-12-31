@@ -61,10 +61,15 @@
 | 55 | `LLM_BASE_URL` must be `localhost` or a private IP address. Proxies from the environment and redirects are ignored, and a model that Ollama reports as remote is refused before any data is sent | Data must not leave the building. Ollama can forward some models to its cloud through the local address. The refusal is tested only with a fake, not with a real cloud model. |
 | 56 | Ollama's own API, not the OpenAI-compatible one | It can set the context size per request and says whether a model can think. The cost is that another model server would need a new client. |
 | 57 | A model that is unavailable, too slow or gives an invalid reply raises an error that never contains the question, the facts or the reply | A failure must not look like "no data", and errors may end up in a log. |
+| 58 | `/ask` returns a list of parts, each with a status (`answered`, `no_data`, `refused`, `other_patient`), a message, claims with their sources, and records of the same drug and kind that were not selected | The user can see what the model may have left out. It says "selected records", never "given 2 times". A drug that is missing completely is not noticed. |
+| 59 | The label of a part is shown only if it has just words of the question in the same order, otherwise "Část 1" | It is the only text of the model that could reach the user, and it could contain a judgement or an instruction from the data. |
+| 60 | A reply with an unknown fact number or a wrong structure is invalid as a whole. It is tried once more with another seed, then the answer is 502. An unavailable model is 503, a slow one 504, both without a retry | Dropping the unknown number would hide that something is missing. A failure must not look like "no data". |
+| 61 | `question`, `at` and `known_at` are in the body, checked by hand. Any parameter in the URL is rejected | The automatic error of FastAPI repeats what was sent. A `known_at` in the URL would be ignored and later messages shown. |
+| 62 | One log line for a question: statuses, counts, model, tokens and time. Never the question, the facts or the patient ID | They are health data. |
 
 ## Open
 
 Questions the assignment leaves to us. Settle each one when the work reaches it.
 
-- Exact response format and errors of `/ask`
+- Whether code should warn when the question names a drug and the selected records are about another one. Decide by the eval: the model once picked amoxicillin for a question about warfarin
 - Which local model

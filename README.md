@@ -2,7 +2,7 @@
 
 Merges medication data from three hospital sources (DASTA, HL7 v2, FHIR) and answers what a patient was receiving at time T, as the system knew it at time K.
 
-> **Status:** work in progress. The import reads all three sources; the medication endpoint works, `/ask` and the eval are not implemented yet.
+> **Status:** work in progress. The import reads all three sources; the medication endpoint and `/ask` work, the eval is not implemented yet.
 
 ## How to run
 
@@ -53,7 +53,31 @@ The answer has these parts. Times in it are always UTC.
 
 Each order and administration lists its `reports` with their source messages, its `conflicts` and its `earlier_versions`.
 
-_TODO: local model, eval._
+### Questions in natural language
+
+`/ask` needs a local [Ollama](https://ollama.com) with the model from `LLM_MODEL` in `.env`:
+
+```sh
+ollama pull gemma4:e4b
+```
+
+```sh
+curl -X POST "http://127.0.0.1:8000/patients/<patient ID>/ask" -H "Content-Type: application/json" \
+  -d '{"question": "Kdy dostal pacient warfarin?", "at": "2026-10-25T14:00:00", "known_at": "2026-10-25T14:00:00"}'
+```
+
+The model only picks records. The text of the answer is written by code from the same data as above. The answer has one entry in `parts` for each request in the question:
+
+| `status` | Meaning |
+| --- | --- |
+| `answered` | `claims` has the selected records with their sources, `not_selected` other records of the same drug |
+| `no_data` | nothing in the known records answers it |
+| `refused` | it asks for a clinical judgement |
+| `other_patient` | it asks about someone else than the patient in the URL |
+
+If the model is unavailable, too slow or gives an invalid reply, the response is 503, 504 or 502, never `no_data`.
+
+_TODO: eval._
 
 ## Assumptions
 

@@ -20,7 +20,8 @@ SECRET = "tajná otázka"
 
 
 class FakeOllama(httpx.BaseTransport):
-    """Answers like Ollama. A reply is JSON content, a whole response or an exception."""
+    """Answers like Ollama. A reply is JSON content, a whole response,
+    an exception, or a function of the request that returns one of them."""
 
     def __init__(self, *replies, info=None):
         self.replies = list(replies)
@@ -33,6 +34,8 @@ class FakeOllama(httpx.BaseTransport):
             reply = self.info
         else:
             reply = self.replies.pop(0)
+            if callable(reply):
+                reply = reply(self.chats[-1])
             if isinstance(reply, dict):
                 reply = chat(json.dumps(reply))
         if isinstance(reply, Exception):
