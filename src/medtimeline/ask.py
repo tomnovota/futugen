@@ -24,6 +24,13 @@ SEEDS = (0, 1)  # one more attempt after an invalid reply
 # The facts of the patient are added after it.
 INSTRUCTIONS = Path(__file__).with_name("ask_prompt.md").read_text(encoding="utf-8")
 
+# A title and a word with a capital letter: "paní Dvořáková", "p. Říha". A name without a title
+# is left to the model, because it looks the same as the name of a drug.
+NAMED_PERSON = re.compile(
+    r"\b(?i:pan|pana|panu|pane|panem|paní|slečna|slečny|slečně|slečnu|slečnou|p\.)"
+    r"\s+[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]"
+)
+
 KINDS = {
     "orders": "ordinace",
     "administrations": "podání",
@@ -49,6 +56,7 @@ def answer(result: dict, question: str, model: LocalModel) -> dict:
         parts, tokens = _select(result, facts, cleaned, model)
     else:
         parts = [{"text": cleaned, "kind": "facts", "facts": []}]
+    parts = _guard_names(parts, cleaned)
     answered = [_part(number, part, facts, cleaned, result) for number, part in enumerate(parts, 1)]
     # Never the question or a fact: they are health data.
     log.info(
@@ -132,6 +140,24 @@ def _checked(reply: Reply, ids: set[str]) -> list[dict]:
     if not valid:
         raise InvalidReply("the reply of the model does not follow the schema")
     return parts
+
+
+def _guard_names(parts: list[dict], question: str) -> list[dict]:
+    """Give no records to a part about a named person, whatever the model said.
+
+    The service stores no names, so it cannot tell whether that is the patient in the URL.
+    """
+    if not NAMED_PERSON.search(question):
+        return parts
+    named = [
+        part["kind"] == "other_patient" or bool(NAMED_PERSON.search(part["text"])) for part in parts
+    ]
+    if not any(named):  # the model left the name out, so any part may be about that person
+        named = [True] * len(parts)
+    return [
+        part | {"kind": "other_patient"} if is_named and part["kind"] != "judgement" else part
+        for part, is_named in zip(parts, named, strict=True)
+    ]
 
 
 def _part(number: int, part: dict, facts: list[Fact], question: str, result: dict) -> dict:

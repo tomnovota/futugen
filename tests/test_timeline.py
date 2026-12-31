@@ -117,6 +117,11 @@ FILES = {
         dasta(version="2", created="2026-10-24T12:00:00+02:00", end="2026-10-24T10:00:00+02:00"),
         "2026-10-24T15:00:00+02:00",
     ),
+    "dasta/4.xml": (dasta(order="ORD-2"), "2026-10-24T09:30:00+02:00"),
+    "dasta/5.xml": (
+        dasta(order="ORD-2", version="2", start="2026-10-25T08:00:00+01:00"),
+        "2026-10-24T15:00:00+02:00",
+    ),
 }
 ARRIVALS = sorted({datetime.fromisoformat(arrival) for _, arrival in FILES.values()})
 known_times = st.builds(
@@ -384,6 +389,57 @@ def test_order_validity(ask, at, valid):
 def test_order_with_an_unknown_limit_is_returned_and_flagged(ask, limits):
     [order] = ask({"dasta/1.xml": (dasta(**limits), NOON)})["orders"]
     assert order["reports"][0]["validity_uncertain"] is True
+
+
+# A new version of an order that starts only after the moment we ask about
+
+NEW_DOSING = {
+    "dasta/1.xml": (dasta(dosing="1-0-0-0"), "2026-10-24T09:00:00+02:00"),
+    "dasta/2.xml": (
+        dasta(version="2", dosing="2-0-0-0", start="2026-10-25T08:00:00+01:00"),
+        "2026-10-24T23:00:00+02:00",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("at", "known_at", "dosing", "newer"),
+    [
+        (NOON, "2026-10-24T22:59:59+02:00", "1-0-0-0", []),  # version 2 is not known yet
+        (NOON, LATER, "1-0-0-0", ["dasta/2.xml"]),
+        ("2026-10-25T07:59:59+01:00", LATER, "1-0-0-0", ["dasta/2.xml"]),
+        ("2026-10-25T08:00:00+01:00", LATER, "2-0-0-0", []),
+    ],
+)
+def test_version_that_starts_later_does_not_hide_the_one_before(ask, at, known_at, dosing, newer):
+    [order] = ask(NEW_DOSING, at=at, known_at=known_at)["orders"]
+    assert [report["dosing"] for report in order["reports"]] == [dosing]
+    assert [version["message_id"] for version in order["newer_versions"]] == newer
+    assert order["conflicts"] == []
+
+
+def test_several_versions_that_start_later_are_all_named(ask):
+    third = dasta(version="3", dosing="3-0-0-0", start="2026-10-26T08:00:00+01:00")
+    [order] = ask(NEW_DOSING | {"dasta/3.xml": (third, LATER)})["orders"]
+    assert order["reports"][0]["dosing"] == "1-0-0-0"
+    newer = [(v["message_id"], v["version"], v["valid_from"]) for v in order["newer_versions"]]
+    assert newer == [
+        ("dasta/2.xml", 2, "2026-10-25T07:00:00.000000Z"),
+        ("dasta/3.xml", 3, "2026-10-26T07:00:00.000000Z"),
+    ]
+
+
+def test_shortened_order_does_not_bring_back_the_version_without_an_end(ask):
+    ended = dasta(version="2", end="2026-10-24T10:00:00+02:00")
+    later = dasta(version="3", start="2026-10-25T08:00:00+01:00")
+    files = {"dasta/1.xml": (dasta(), NOON), "dasta/2.xml": (ended, LATER)}
+    assert ask(files)["orders"] == []
+    assert ask(files | {"dasta/3.xml": (later, LATER)})["orders"] == []
+
+
+def test_older_version_of_another_patient_is_not_returned(ask):
+    files = NEW_DOSING | {"dasta/1.xml": (dasta(birth_number=OTHER_NUMBER), NOON)}
+    assert ask(files)["orders"] == []
 
 
 def test_administration_without_a_time_is_listed_separately(ask):

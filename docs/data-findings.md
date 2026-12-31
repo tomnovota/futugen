@@ -4,7 +4,7 @@ Observed facts about the data package, collected with ad-hoc scripts on 2026-12-
 
 **Not complete. Verify against the files before relying on anything here.** The scripts looked only for expected problems. For example, matched records were compared only on dose.
 
-This file holds facts only. Requirements are in [assignment.md](assignment.md), decisions in [decisions.md](decisions.md).
+This file holds facts only. Decisions are in [decisions.md](decisions.md).
 
 ## Counts
 

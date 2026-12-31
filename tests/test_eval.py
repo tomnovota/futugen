@@ -62,7 +62,8 @@ def check_expected(db_path, question):
     model = LocalModel(URL, "fake", transport=FakeOllama(pick_everything))
     response = TestClient(create_app(db_path, model)).post(
         f"/patients/{patient}/ask",
-        json={"question": question["text"], "at": scene["at"], "known_at": scene["known_at"]},
+        # Not the text of the question: a name in it would rightly hide the records.
+        json={"question": "Co je známo?", "at": scene["at"], "known_at": scene["known_at"]},
     )
     claims = [claim for part in response.json()["parts"] for claim in part["claims"]]
     for expected in question["claims"] + question["allowed"]:

@@ -141,6 +141,17 @@ def test_order_without_an_end_does_not_look_like_a_missing_value(ask):  # noqa: 
     assert "chybí" not in text
 
 
+def test_order_says_that_a_newer_version_starts_later(ask):  # noqa: F811
+    later = dasta(version="2", dosing="2-0-0-0", start="2026-10-25T08:00:00+01:00")
+    files = {
+        "dasta/1.xml": (dasta(), RECEIVED),
+        "dasta/2.xml": (later, "2026-10-24T23:00:00+02:00"),
+    }
+    mark = "novější verze platí od 25. 10. 2026 08:00, přijato 24. 10. 2026 23:00"
+    assert mark in texts(ask(files))["O1"]
+    assert "novější" not in texts(ask(files, known_at=RECEIVED))["O1"]
+
+
 def test_text_of_a_note_is_left_out(ask):  # noqa: F811
     result = ask({"fhir/1.json": (fhir(note=INSTRUCTION), RECEIVED)})
     text = context(result, build_facts(result))

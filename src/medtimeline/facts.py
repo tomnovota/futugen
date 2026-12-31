@@ -112,6 +112,9 @@ def _marks(item: dict) -> list[str]:
         field = conflict["field"]
         values = " × ".join(_value(field, found["value"]) for found in conflict["values"])
         marks.append(f"ROZPOR {FIELDS[field]}: {'liší se' if field in HIDDEN_VALUES else values}")
+    for newer in item.get("newer_versions", []):
+        start, arrival = prague_time(newer["valid_from"]), prague_time(newer["received_at"])
+        marks.append(f"novější verze platí od {start}, přijato {arrival}")
     if item.get("match") == "ambiguous":
         marks.append("možná totéž podání jako jiný záznam")
     if any("patient" in report["missing"] for report in item["reports"]):

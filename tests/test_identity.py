@@ -12,9 +12,7 @@ KEY = b"test key"
 digits_10 = st.from_regex(r"[0-9]{10}", fullmatch=True)
 digits_9 = st.from_regex(r"[0-5][0-9]{8}", fullmatch=True)
 birth_numbers = digits_10 | digits_9
-separators = st.sampled_from(
-    ["", " ", "/", " / ", "-", "\u2011", "–", "—", "_", ".", "\u00a0", "\n"]
-)
+separators = st.sampled_from(["", "/", " / ", "/ ", " /", "\u00a0/\u00a0"])
 words = st.text(alphabet="abcčdeřžABC ,;()", max_size=20)
 
 
@@ -22,8 +20,7 @@ words = st.text(alphabet="abcčdeřžABC ,;()", max_size=20)
 def written(draw, numbers=birth_numbers):
     """A birth number and one of the ways to write it."""
     digits = draw(numbers)
-    a, b, c = draw(separators), draw(separators), draw(separators)
-    return digits, digits[:2] + a + digits[2:4] + b + digits[4:6] + c + digits[6:]
+    return digits, digits[:6] + draw(separators) + digits[6:]
 
 
 @given(written())
@@ -86,6 +83,9 @@ def test_labelled_number_is_removed_even_if_it_looks_like_a_phone(label, number)
         "Kontakt +420604123456, +420 777123456",
         "Podáno 2026-10-24 v 08:05, dávka 2.5 mg",
         "Podáno 24.10.2026 v 08:05",
+        "Dostal 24. 10. 2026 500 mg amoxicilinu?",
+        "Dostal 24.10.26 500 mg amoxicilinu?",
+        "Podáno 24.10.26 1000 ml",
         "SÚKL 0094114, ORD-771, BOX-41004",
         "Užito po snídani.",
         "",

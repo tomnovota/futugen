@@ -85,7 +85,8 @@ def administration_item(
     }
 
 
-def order_item(record: Record, patient_id: str) -> dict:
+def order_item(record: Record, newer: list[sqlite3.Row], patient_id: str) -> dict:
+    """Build one order. `newer` are its known versions that start only after the asked time."""
     versions = [_order(row, patient_id) for row in record.current]
     return {
         "order_id": record.record_id,
@@ -93,6 +94,10 @@ def order_item(record: Record, patient_id: str) -> dict:
         "reports": _merge_copies(versions, ORDER_FIELDS),
         "conflicts": _conflicts(versions, ORDER_FIELDS, "versions"),
         "earlier_versions": [source(row, "order") for row in record.earlier],
+        "newer_versions": [
+            source(row, "order") | {"version": row["version_no"], "valid_from": row["valid_from"]}
+            for row in newer
+        ],
     }
 
 

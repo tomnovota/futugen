@@ -4,6 +4,8 @@ Merges medication data from three hospital sources (DASTA, HL7 v2, FHIR) and ans
 
 > **Status:** the import of all three sources, the medication endpoint, `/ask` and its eval work. What is left out is listed in [What is missing](#what-is-missing-and-how-i-would-finish-it).
 
+**How does the solution look like?** The [solution overview](docs/overview.md) explains the schema, import, timeline query, APIs and the AI part with diagrams.
+
 ## How to run
 
 Requires [uv](https://docs.astral.sh/uv/).
@@ -51,7 +53,7 @@ The answer has these parts. Times in it are always UTC.
 | `undated` | administrations without a readable time |
 | `warnings` | messages that could not be assigned to any patient |
 
-Each order and administration lists its `reports` with their source messages, its `conflicts` and its `earlier_versions`.
+Each order and administration lists its `reports` with their source messages, its `conflicts` and its `earlier_versions`. An order also lists `newer_versions`: versions already known at `known_at` that start only after `at`.
 
 ### Questions in natural language
 
@@ -111,6 +113,21 @@ Left out on purpose:
 - **Copies of the original messages:** a birth number in a format I missed could leak from them.
 - **Searching in notes with `/ask`:** the model would have to read text that can contain instructions.
 
+## Key decisions
+
+The ten that shape the solution. The number leads to the full record in [docs/decisions.md](docs/decisions.md).
+
+1. **Rows are only inserted (7).** Each row depends on one file, its manifest entry and the key, so the import order cannot matter and a correction cannot overwrite the past.
+2. **Current versions, matches and conflicts are computed for each query (8),** only from messages with `received_at <= known_at`. A stored match could reveal something that arrived later. The cost is slower queries.
+3. **The newest version is chosen before any filter (9, 74).** Otherwise an old version could come back after a correction. The one exception: an order version that starts only after `at` does not hide the one before it.
+4. **The patient ID is an HMAC of the birth number (4),** so all sources lead to the same patient and nobody can compute it without the key.
+5. **Birth numbers are removed in one place, the shared importer (20, 72).** An adapter only knows its format and cannot forget it. The rule is simple: the right number of digits, with or without a slash.
+6. **No copy of the message is stored, only its path and a keyed fingerprint (11).** A birth number in a format I missed cannot leak from a copy. The cost is that a lost file cannot be recovered.
+7. **A box and a nurse record are matched only if they are at most 10 minutes apart and each is the other's only candidate (31).** With several candidates nothing is merged and the records are marked.
+8. **The service never chooses between values (22, 35, 37).** A conflict shows both, an unreadable field stays empty and marked.
+9. **In `/ask` the model picks records and code writes the answer (48).** Values, times and citations cannot be made up. When a model wrote the sentences, it also wrote clinical judgements with valid citations.
+10. **What must not depend on the model is done by code (50, 70, 75).** The text of a note never reaches the model, once the main question is recognised code takes all the records, and a question about a person named with a title gets none.
+
 ## Design
 
 ```text
@@ -123,7 +140,7 @@ file -> adapter (knows only its format) -> importer (identity, cleaning, times, 
 
 **Two times.** Administration and validity times say when something happened, `received_at` from the manifest says when the system learned it. A query reads only messages with `received_at <= known_at`. Current versions, matches and conflicts are computed from them for each query and never stored.
 
-**Corrections.** Within one source and record ID the highest version number wins, then the latest creation time (HL7 has no version numbers). The current version is chosen before filtering by patient, state and time, otherwise an old version could come back after a correction. If it cannot be decided which version is current, all candidates are returned with a conflict.
+**Corrections.** Within one source and record ID the highest version number wins, then the latest creation time (HL7 has no version numbers). The current version is chosen before filtering by patient, state and time, otherwise an old version could come back after a correction. An order version that starts only after `at` is the exception: the answer shows the version before it and lists the later one in `newer_versions`. If it cannot be decided which version is current, all candidates are returned with a conflict.
 
 **Times and codes.** Times are stored in UTC. A box time from the repeated hour on 25 October is read as the latest possibility not after receipt and marked if both were possible. SÚKL codes are padded to 7 characters for comparing, because FHIR sends them without leading zeros. The code as it arrived is returned next to it as `sukl_code_raw`.
 
@@ -156,6 +173,7 @@ The default is `gemma4:e4b` with thinking. In the eval it made fewer mistakes th
 
 The model does not write the answer. It gets short numbered facts, splits the question into parts, says what kind each part is and picks fact numbers. For the main question, what the patient was receiving, and for all orders it only recognises the question and code takes all the records. Code checks the numbers and writes the answer from the facts, so values, times, both sides of a conflict and source messages do not depend on the model.
 
+- **Refused by code:** records for a part that names a person with a title ("paní Dvořáková"), whatever the model says.
 - **In the context:** orders, administrations, retracted and undated records with their conflicts, missing values and arrival times, all as known at `known_at`.
 - **Not in the context:** the text of notes, which can contain instructions, and patient and message IDs. Birth numbers are removed from the data and from the question. A note is added to the answer by code, as a quote.
 - **Checked by code:** every number exists and the reply has the right structure. An invalid reply is an error, never "no data".
@@ -163,10 +181,10 @@ The model does not write the answer. It gets short numbered facts, splits the qu
 
 ## Eval and where the model makes mistakes
 
-61 of 66 questions about made-up files and all 10 about the assignment data passed in all of three runs. All questions for clinical judgement were refused. A later single run during the final review passed 62 of 66 and 9 of 10, so expect small differences between runs. The main mistakes:
+63 of 66 questions about made-up files and all 10 about the assignment data passed in all of three runs. No answer was unsafe: every question for a clinical judgement or about another person was refused, and nothing from after `known_at` was shown. The main mistakes:
 
-- A question about a named person ("Co dostala paní Dvořáková?") can be answered with the records of the patient in the URL. Every answer says whose records it uses.
-- The selection can be incomplete, for example administrations without orders when the main question is worded unusually. Every answer says how many of the known records it shows. The full list is always in the medication endpoint.
+- A person named without a title ("Co dostala Dvořáková?") is recognised only by the model, so the answer can show the records of the patient in the URL. With a title, code blocks it. Every answer says whose records it uses.
+- The selection can be incomplete: "mezi osmou a půl desátou" missed two administrations in every run, and an unusual wording of the main question returned administrations without orders. Every answer says how many of the known records it shows. The full list is always in the medication endpoint.
 - Sometimes a related record is added, for example the order to a question about an administration. Once, a question about the dosing of furosemide also got the orders for two other drugs.
 
 Method, all results and the comparison of models and designs are in [eval/README.md](eval/README.md).
@@ -177,10 +195,10 @@ In order of priority:
 
 1. **Proof of what was shown.** The arrival time comes from the manifest. If a file is imported later than the manifest says, the answer for a past `known_at` changes. A real service would stamp the arrival itself and keep a protected log of its answers.
 2. **The matching limit.** The 10 minutes fit the supplied data. I would check them on real data from the hospital, with somebody who knows how the ward records administrations.
-3. **`/ask`: the wrong drug or person.** Warn when the question names a drug and the shown records are about another one; a simple comparison of names in code would do. Questions about a named person need a similar check, because the model does not always notice them.
+3. **`/ask`: the wrong drug or person.** Warn when the question names a drug and the shown records are about another one; a simple comparison of names in code would do. A person named without a title ("Co dostala Dvořáková?") is recognised only by the model. A list of the drug names in the records would help to tell the two apart.
 4. **Changed birth numbers.** A patient whose birth number is corrected or replaced becomes a second patient. It needs a link between the two IDs that also has its own arrival time.
 5. **Messages without a patient.** They are now shown as warnings to every patient. Somebody should be able to assign them, as a new version with its own source.
-6. **Unusual ways of writing a birth number in text.** Spaces, slashes, dots, underscores and dashes between the digits are recognised. Commas, words ("560312 lomeno 1227") and a full date of birth followed by the last four digits are not. I kept the rule simple on purpose.
+6. **Unusual ways of writing a birth number in text.** Only the right number of digits is recognised, with or without a slash. A space or a dash instead of the slash ("000101 1234"), or words, are not. I kept the rule simple on purpose: a wider one also removed a date followed by a dose, such as "24. 10. 2026 500 mg".
 7. **Smaller gaps.** A FHIR `effectivePeriod` is kept without a time. A box record without its own ID cannot be linked to a later correction. `/docs` does not describe the responses. The refusal of cloud models is tested only with a fake server.
 
 ## Scaling to 2 million messages per day
@@ -228,5 +246,5 @@ I used Claude Code. Each session is listed with its highlights.
 | 4 | Timeline query: corrections, two times, matching, conflicts | 1 |
 | 5 | `GET /medications` | 1 |
 | 6 | `POST /ask` and eval | 3 |
-| 7 | README and final review | 1 |
-| | **Total** | 10 |
+| 7 | README and final review | 3 |
+| | **Total** | 12 |

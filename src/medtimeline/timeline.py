@@ -23,11 +23,14 @@ def medications(
     at = at.astimezone(UTC)
     at_text, start, known = to_utc_text(at), to_utc_text(at - WINDOW), to_utc_text(known_at)
 
-    orders = [
-        order_item(record, patient_id)
-        for record in _records(conn, "order_version", "order_id", patient_id, known)
-        if any(_may_be_valid(row, at_text) for row in record.current)
-    ]
+    orders = []
+    for newest in _records(conn, "order_version", "order_id", patient_id, known):
+        record, newer = _started(newest, at_text)
+        # The older version can belong to another patient.
+        if patient_id in _readable(record, "patient_id") and any(
+            _may_be_valid(row, at_text) for row in record.current
+        ):
+            orders.append(order_item(record, newer, patient_id))
 
     known_orders = _known_order_ids(conn, known)
     administrations, not_given, undated = [], [], []
@@ -168,6 +171,24 @@ def _is_given(record: Record) -> bool:
 
 
 # Step 4: time
+
+
+def _started(record: Record, at: str) -> tuple[Record, list[sqlite3.Row]]:
+    """Return the order as of its newest version that had started by `at`, and the newer ones.
+
+    A new dosing from tomorrow must not hide what was valid today. Only the start matters: a
+    version that has already ended still replaces the older ones.
+    """
+    rows = sorted(record.earlier + record.current, key=_version_order)
+    current, newer = record.current, []
+    while all(row["valid_from"] and row["valid_from"] > at for row in current):
+        newer = current + newer
+        rows = [row for row in rows if row not in current]
+        if not rows:
+            return record, []  # nothing had started yet
+        current = _current(rows)
+    earlier = [row for row in rows if row not in current]
+    return Record(record.source, record.record_id, current, earlier), newer
 
 
 def _may_be_valid(row: sqlite3.Row, at: str) -> bool:

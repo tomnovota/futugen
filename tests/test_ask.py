@@ -246,6 +246,63 @@ def test_each_part_has_its_own_answer(post):
 
 
 @pytest.mark.parametrize(
+    "question",
+    [
+        "Co dostala paní Dvořáková?",
+        "Kdy dostal pan Svoboda warfarin?",
+        "Dostala PANÍ DVOŘÁKOVÁ warfarin?",
+        "Dávali jsme slečně Černé warfarin?",
+        "Co dostal p. Říha?",
+    ],
+)
+@pytest.mark.parametrize("kind", ["facts", "overview", "all_orders"])
+@pytest.mark.parametrize("text", [None, "warfarin", "něco jiného"])
+def test_named_person_never_gets_records_of_this_patient(post, question, kind, text):
+    """The model does not always notice a name, so code checks it."""
+    reply = {"parts": [part(question if text is None else text, kind, ["P1"])]}
+    found = only_part(post(reply, question=question))
+    assert (found["status"], found["claims"], found["not_selected"]) == ("other_patient", [], [])
+
+
+def test_named_person_blocks_only_their_part_if_the_parts_are_clear(post):
+    reply = {
+        "parts": [part("Dostal warfarin", facts=["P1"]), part("pan Svoboda", facts=["P1"])],
+    }
+    parts = post(reply, question="Dostal warfarin i pan Svoboda?").json()["parts"]
+    assert [(p["status"], len(p["claims"])) for p in parts] == [
+        ("answered", 1),
+        ("other_patient", 0),
+    ]
+
+
+def test_named_person_blocks_every_part_if_none_says_whose_it_is(post):
+    reply = {
+        "parts": [
+            part("Co dostala", facts=["P1"]),
+            part("kdy", facts=["P1"]),
+            part("bylo to správně", "judgement"),
+        ]
+    }
+    parts = post(reply, question="Co dostala paní Malá, kdy a bylo to správně?").json()["parts"]
+    assert [p["status"] for p in parts] == ["other_patient", "other_patient", "refused"]
+    assert not any(p["claims"] for p in parts)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Dostal pan pacient Warfarin?",
+        "Dostal můj pacient dnes Furosemid?",
+        "Podepsala to paní doktorka?",
+        "Dostal Panadol?",
+    ],
+)
+def test_question_without_a_name_is_answered(post, question):
+    reply = {"parts": [part(question, facts=["P1"])]}
+    assert only_part(post(reply, question=question))["status"] == "answered"
+
+
+@pytest.mark.parametrize(
     "text", ["", "Dávka je v pořádku", "Je dávka v pořádku ano", "Interakce nehrozí"]
 )
 def test_words_of_the_model_are_not_shown(post, text):

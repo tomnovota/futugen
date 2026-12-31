@@ -1,5 +1,6 @@
-# Assignment data from the ZIP must not be committed
+# The assignment, its translation and the data from the ZIP must not be committed
 /data-balicek/
+/docs/private/
 /docs/*.pdf
 
 # Secrets and local state

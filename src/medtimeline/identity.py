@@ -12,14 +12,12 @@ import sys
 
 MARKER = "[rodné číslo odstraněno]"
 
-# Characters people write between the digits: spaces, slash, dot, underscore, hyphens, dashes.
-SEPARATORS = r"[\s/._\-\u2011–—]*"
-
-# An optional label (rč, r.č., RC, rodné číslo), then YY MM DD and 3 or 4 more digits.
+# An optional label (rč, r.č., RC, rodné číslo), then 6 digits and 3 or 4 more, with or without
+# a slash between them. The slash can have spaces around it, as in the nurses' app.
 # The number must not be a part of a longer run of digits.
 BIRTH_NUMBER = re.compile(
     r"(?P<label>\b(?:r\.?\s*[čc]\.?|rodn\w+\s+[čc][íi]sl\w+)\s*:?\s*)?"
-    rf"(?<!\d)(?P<number>\d\d{SEPARATORS}\d\d{SEPARATORS}\d\d{SEPARATORS}\d{{3,4}})(?!\d)",
+    r"(?<!\d)(?P<number>\d{6}(?:\s*/\s*)?\d{3,4})(?!\d)",
     re.IGNORECASE,
 )
 
@@ -32,7 +30,7 @@ def patient_id(birth_number: str, key: bytes) -> str:
     """Return the same ID for every way of writing one birth number."""
     if not key:
         raise ValueError("patient ID key is empty")
-    digits = re.sub(SEPARATORS, "", birth_number)
+    digits = re.sub(r"[\s/]", "", birth_number)
     if not re.fullmatch(r"[0-9]{9,10}", digits):
         raise ValueError("birth number does not have 9 or 10 digits")  # never include the value
     return hmac.new(key, digits.encode(), hashlib.sha256).hexdigest()
