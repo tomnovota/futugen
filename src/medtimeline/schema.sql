@@ -4,7 +4,7 @@
 --
 -- Times are UTC text written by db.to_utc_text. The fixed width makes text order
 -- equal to time order, so SQL can compare them directly.
--- Columns ending in _raw keep the value as it arrived. Query logic must not use them.
+-- Columns ending in _raw keep the value as it arrived. Query logic must not use them, only show them.
 
 CREATE TABLE IF NOT EXISTS message (
     message_id           TEXT PRIMARY KEY,  -- path in the manifest, e.g. 'hl7/0094.hl7'

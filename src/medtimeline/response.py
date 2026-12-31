@@ -122,6 +122,7 @@ def _administration(row: sqlite3.Row, patient_id: str, known_orders: set[str]) -
         "patient": _whose(row, patient_id),
         "status": row["state"],
         "sukl_code": row["sukl_code"],
+        "sukl_code_raw": row["sukl_code_raw"],  # as it arrived
         "drug_name": row["drug_name"],
         "dose": {"value": row["dose_value"], "unit": row["dose_unit"]},  # as it arrived
         "administered_at": row["administered_at"],
@@ -146,6 +147,7 @@ def _order(row: sqlite3.Row, patient_id: str) -> dict:
         "version": row["version_no"],
         "status_at_export": row["state"],
         "sukl_code": row["sukl_code"],
+        "sukl_code_raw": row["sukl_code_raw"],  # as it arrived
         "drug_name": row["drug_name"],
         "dosing": row["dosing"],
         "route": row["route"],

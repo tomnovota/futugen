@@ -12,8 +12,8 @@ import sys
 
 MARKER = "[rodné číslo odstraněno]"
 
-# Characters people write between the digits: spaces, slash, dot, hyphen, en dash.
-SEPARATORS = r"[\s/.\-–]*"
+# Characters people write between the digits: spaces, slash, dot, underscore, hyphens, dashes.
+SEPARATORS = r"[\s/._\-\u2011–—]*"
 
 # An optional label (rč, r.č., RC, rodné číslo), then YY MM DD and 3 or 4 more digits.
 # The number must not be a part of a longer run of digits.

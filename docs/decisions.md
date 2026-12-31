@@ -75,6 +75,8 @@
 | 69 | The eval is centred on what the patient was receiving at T and what was known at K, with at least three questions for each topic. Questions about the assignment data name only message IDs | An earlier version had drifted to side topics and never asked the main question. |
 | 70 | For a question about the whole medication (`overview`) or all orders (`all_orders`) the model only recognises the question, and code takes all the records | What the patient was receiving at T is the main question. When the model listed the records itself, it sometimes left out all orders. An unusual wording can still be missed. |
 | 71 | No check that the shown records are about the drug named in the question | The model once picked amoxicillin for a question about warfarin, in an early experiment. It did not happen in the final eval, and the answer names the drug it shows. Listed in the README as a possible improvement. |
+| 72 | Birth numbers in text are recognised with spaces, slashes, dots, underscores, hyphens and dashes between the digits. Commas, words and a full date of birth are not | Extends decision 17. A wider rule would be harder to explain and would remove more harmless text. Listed in the README as a known limit. |
+| 73 | Each report returns the SÚKL code padded to 7 characters (`sukl_code`) and as it arrived (`sukl_code_raw`). A different way of writing the same code is not a conflict | The assignment asks for the code as it arrived. The padded one shows why records from different sources match. |
 
 ## Open
 

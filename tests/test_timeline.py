@@ -612,3 +612,25 @@ def test_order_becomes_known_when_its_export_arrives(ask):
 def test_record_without_an_order_id_does_not_claim_an_unknown_order(ask):
     [item] = ask({"fhir/1.json": NURSE})["administrations"]
     assert item["reports"][0]["order_known"] is None
+
+
+def test_drug_code_is_returned_also_as_it_arrived(ask):
+    result = ask(
+        {
+            "hl7/1.hl7": BOX,
+            "fhir/1.json": (fhir(), NURSE[1]),
+            "dasta/1.xml": (dasta(code="94114"), "2026-10-24T09:30:00+02:00"),
+        }
+    )
+    [item], [order] = result["administrations"], result["orders"]
+    codes = {r["source"]: (r["sukl_code"], r["sukl_code_raw"]) for r in item["reports"]}
+    assert codes == {"hl7": ("0094114", "0094114"), "fhir": ("0094114", "94114")}
+    assert order["reports"][0]["sukl_code_raw"] == "94114"
+    assert item["conflicts"] == []  # the same drug, only written differently
+
+
+def test_unreadable_drug_code_is_missing_but_shown_as_it_arrived(ask):
+    [item] = ask({"fhir/1.json": (fhir(code="94-114"), NURSE[1])})["administrations"]
+    [report] = item["reports"]
+    assert (report["sukl_code"], report["sukl_code_raw"]) == (None, "94-114")
+    assert "sukl_code" in report["missing"]

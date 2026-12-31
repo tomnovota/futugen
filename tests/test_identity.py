@@ -12,7 +12,9 @@ KEY = b"test key"
 digits_10 = st.from_regex(r"[0-9]{10}", fullmatch=True)
 digits_9 = st.from_regex(r"[0-5][0-9]{8}", fullmatch=True)
 birth_numbers = digits_10 | digits_9
-separators = st.sampled_from(["", " ", "/", " / ", "-", "–", ".", "\u00a0", "\n"])
+separators = st.sampled_from(
+    ["", " ", "/", " / ", "-", "\u2011", "–", "—", "_", ".", "\u00a0", "\n"]
+)
 words = st.text(alphabet="abcčdeřžABC ,;()", max_size=20)
 
 

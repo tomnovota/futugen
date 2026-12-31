@@ -2,7 +2,7 @@
 
 Merges medication data from three hospital sources (DASTA, HL7 v2, FHIR) and answers what a patient was receiving at time T, as the system knew it at time K.
 
-> **Status:** work in progress. The import reads all three sources; the medication endpoint, `/ask` and its eval work.
+> **Status:** the import of all three sources, the medication endpoint, `/ask` and its eval work. What is left out is listed in [What is missing](#what-is-missing-and-how-i-would-finish-it).
 
 ## How to run
 
@@ -14,7 +14,7 @@ cp .env.example .env
 uv run pytest
 ```
 
-Set `PATIENT_ID_KEY` in `.env` to any long random text, then import the data. It is safe to repeat.
+Set `PATIENT_ID_KEY` in `.env` to any long random text. Unpack the data so that `manifest.csv` is in `data-balicek/data-balicek/`, or set `DATA_DIR` in `.env` to its folder. Then import the data. It is safe to repeat.
 
 ```sh
 uv run --env-file .env python -m medtimeline.importer
@@ -92,11 +92,48 @@ uv run --env-file .env python eval/run.py
 
 ## What I did and in what order
 
-_TODO: order of work and reasons for the priorities._
+The model behind `/ask` sees only what the medication endpoint returns, so I built from the data up and finished each layer before the next one.
+
+1. **Skeleton, decision log and a quick check of two local models.** `/ask` has the greatest weight, so I wanted to know early what small models get wrong. They gave clinical judgements with valid citations and repeated an instruction hidden in a note. This later decided that the model does not write the answer.
+2. **Database schema.** Two times and versions are hard to add later.
+3. **Patient ID and removal of birth numbers**, before any adapter could store data.
+4. **Import:** the shared importer with HL7, then FHIR, then DASTA.
+5. **Timeline query** with corrections, matching and conflicts, then `GET /medications` over it.
+6. **`/ask`:** numbered facts, the model client, the endpoint, then the eval. The eval changed the design: the model sometimes left out all orders when asked what the patient was receiving, so code now takes all the records for that question.
+7. **README and final review.**
+
+Tests were written together with the code they check. Decisions and their reasons were recorded as they were made, in [docs/decisions.md](docs/decisions.md).
+
+Left out on purpose:
+
+- **ORM and Docker:** a few tables, one process, and deployment is out of scope.
+- **Stored matches and conflicts:** they could reveal something received later.
+- **Copies of the original messages:** a birth number in a format I missed could leak from them.
+- **Searching in notes with `/ask`:** the model would have to read text that can contain instructions.
 
 ## Design
 
-_TODO: data model, two times, corrections, identity protection._ Decisions so far are in [docs/decisions.md](docs/decisions.md).
+```text
+file -> adapter (knows only its format) -> importer (identity, cleaning, times, codes) -> 3 tables
+     -> medications(patient, at, known_at) -> GET /medications
+                                           -> POST /ask
+```
+
+**Data model.** `message` has one row for each file, `order_version` and `administration_version` one row for each version of an order or administration in it ([schema.sql](src/medtimeline/schema.sql)). Rows are only inserted. Each depends only on its file, the manifest entry and the key, so the order of import cannot change the result. A correction that arrives before its original is simply stored, and so is an administration before its order.
+
+**Two times.** Administration and validity times say when something happened, `received_at` from the manifest says when the system learned it. A query reads only messages with `received_at <= known_at`. Current versions, matches and conflicts are computed from them for each query and never stored.
+
+**Corrections.** Within one source and record ID the highest version number wins, then the latest creation time (HL7 has no version numbers). The current version is chosen before filtering by patient, state and time, otherwise an old version could come back after a correction. If it cannot be decided which version is current, all candidates are returned with a conflict.
+
+**Times and codes.** Times are stored in UTC. A box time from the repeated hour on 25 October is read as the latest possibility not after receipt and marked if both were possible. SÚKL codes are padded to 7 characters for comparing, because FHIR sends them without leading zeros. The code as it arrived is returned next to it as `sukl_code_raw`.
+
+**Identity.** The patient ID is an HMAC of the birth number, so every way of writing it gives the same ID and nobody can compute it without the key. The importer removes birth numbers from every text field in one place, so a new adapter cannot forget it. Names are not stored.
+
+**Link to the original.** Every item in an answer lists its message IDs, which are the paths in the manifest. An HMAC of the content shows whether the file has changed.
+
+**What it costs.** Queries are slower than reading a stored state. After a parser fix the database has to be rebuilt from the original files, and a lost file cannot be recovered from the database.
+
+All decisions with their reasons are in [docs/decisions.md](docs/decisions.md).
 
 ## Matching duplicates and when it fails
 
@@ -115,7 +152,7 @@ The box sends local times without a zone, so the order of its messages from the 
 
 ## Language model
 
-The default is `gemma4:e4b` with thinking. In the eval it made fewer mistakes than without thinking or than `qwen3:8b` without thinking, and it fits in 8 GB of graphics memory. `LLM_MODEL` and `LLM_THINK` change it. The service accepts only a local address and refuses models that Ollama would run in its cloud.
+The default is `gemma4:e4b` with thinking. In the eval it made fewer mistakes than without thinking or than `qwen3:8b` without thinking, and it fits in 8 GB of graphics memory. `LLM_MODEL` and `LLM_THINK` change it to any other model in Ollama; `LLM_BASE_URL` can point to Ollama on another computer in the private network, by IP address. A server with a different API would need a new client in place of [llm.py](src/medtimeline/llm.py). The service accepts only a local address and refuses models that Ollama would run in its cloud.
 
 The model does not write the answer. It gets short numbered facts, splits the question into parts, says what kind each part is and picks fact numbers. For the main question, what the patient was receiving, and for all orders it only recognises the question and code takes all the records. Code checks the numbers and writes the answer from the facts, so values, times, both sides of a conflict and source messages do not depend on the model.
 
@@ -126,23 +163,47 @@ The model does not write the answer. It gets short numbered facts, splits the qu
 
 ## Eval and where the model makes mistakes
 
-61 of 66 questions about made-up files and all 10 about the assignment data passed in all of three runs. All questions for clinical judgement were refused. The main mistakes:
+61 of 66 questions about made-up files and all 10 about the assignment data passed in all of three runs. All questions for clinical judgement were refused. A later single run during the final review passed 62 of 66 and 9 of 10, so expect small differences between runs. The main mistakes:
 
 - A question about a named person ("Co dostala paní Dvořáková?") can be answered with the records of the patient in the URL. Every answer says whose records it uses.
 - The selection can be incomplete, for example administrations without orders when the main question is worded unusually. Every answer says how many of the known records it shows. The full list is always in the medication endpoint.
-- Sometimes a related record is added, for example the order to a question about an administration.
+- Sometimes a related record is added, for example the order to a question about an administration. Once, a question about the dosing of furosemide also got the orders for two other drugs.
 
 Method, all results and the comparison of models and designs are in [eval/README.md](eval/README.md).
 
 ## What is missing and how I would finish it
 
-_TODO: in order of priority._
+In order of priority:
 
-- `/ask`: warn when the question names a drug and the shown records are about another one. A simple comparison of names in code would do.
+1. **Proof of what was shown.** The arrival time comes from the manifest. If a file is imported later than the manifest says, the answer for a past `known_at` changes. A real service would stamp the arrival itself and keep a protected log of its answers.
+2. **The matching limit.** The 10 minutes fit the supplied data. I would check them on real data from the hospital, with somebody who knows how the ward records administrations.
+3. **`/ask`: the wrong drug or person.** Warn when the question names a drug and the shown records are about another one; a simple comparison of names in code would do. Questions about a named person need a similar check, because the model does not always notice them.
+4. **Changed birth numbers.** A patient whose birth number is corrected or replaced becomes a second patient. It needs a link between the two IDs that also has its own arrival time.
+5. **Messages without a patient.** They are now shown as warnings to every patient. Somebody should be able to assign them, as a new version with its own source.
+6. **Unusual ways of writing a birth number in text.** Spaces, slashes, dots, underscores and dashes between the digits are recognised. Commas, words ("560312 lomeno 1227") and a full date of birth followed by the last four digits are not. I kept the rule simple on purpose.
+7. **Smaller gaps.** A FHIR `effectivePeriod` is kept without a time. A box record without its own ID cannot be linked to a later correction. `/docs` does not describe the responses. The refusal of cloud models is tested only with a fake server.
 
 ## Scaling to 2 million messages per day
 
-_TODO_
+That is 23 messages per second on average, with higher peaks, and about 1.1 GB of rows per day at the present row size, without indexes. Writing them is not the difficult part. Queries are, because they now read whole tables. I measured `medications()` on the supplied data copied many times under other patients:
+
+| Messages | Average time |
+| --- | --- |
+| 565 (supplied data) | 2 ms |
+| 56,500 | 141 ms |
+| 226,000, less than 3 hours of traffic | 601 ms |
+
+Of the 601 ms, 453 ms is the search for messages that cannot be assigned to a patient. Indexes on patient and record ID cut reading the patient's records from 96 ms to under 1 ms, but the whole query only to 495 ms. So I would change, in this order:
+
+1. **Indexes, and a separate table of unassigned messages.** Each answer would also show only those that can concern the patient, for example by ward if the source sends it. At this volume a list for everyone is useless.
+2. **PostgreSQL**, with tables partitioned by arrival time. It allows many writers at once and old partitions can be archived.
+3. **A permanent intake instead of a batch.** It stamps the arrival, saves the original encrypted and puts it in a queue. Several workers can process the queue without coordination, because the order of import does not matter. With the originals saved, rows can be rebuilt after a parser fix.
+4. **A limited history.** A query now reads and matches everything ever known about the patient. It would read only the days around `at`, with a margin for matching and corrections.
+5. **A precomputed current state**, used only when `known_at` is now. Questions about the past would still be computed from the versions, so the precomputed state could not reveal anything received later.
+
+Parallel processing brings one new risk: a message can be saved after somebody has already asked about a `known_at` that covers it, and the same question would then get a different answer. Every answer would have to say up to what arrival time everything has been processed, and a later `known_at` would be rejected or marked.
+
+The adapters, the insert-only versions and the rule `received_at <= known_at` would stay. The load on the language model depends on the number of questions, not messages: one takes about 3 s, so many users at once would need a queue or more graphics cards.
 
 ## How I used AI tools
 
@@ -155,6 +216,7 @@ I used Claude Code. Each session is listed with its highlights.
 | 3 | 2026-12-31 | Importer: HL7, FHIR and DASTA | AI scanned all files for format variants, proposed the adapter interface and error levels, then wrote the shared importer, the three adapters and their tests. I set the test cases, asked for the proposal before any code, and approved it. I asked whether bad inputs are kept and shown, which led to reporting unlisted files and content that is not imported, and whether logging makes sense; we settled on an import report without a separate log. I kept matching out of this step until the data is analysed. |
 | 4 | 2026-12-31 | Timeline query: current versions, two times, matching, conflicts | AI analysed the time gaps, unmatched records and late arrivals without writing project code, then proposed the matching rule, time limits and conflict reporting, and wrote the query, its tests and the decisions. I set what to analyse and which properties to test, asked for the proposal before any code, and approved it after questioning why matching is needed at all. I then asked for a review of correctness and complexity: it found a hidden conflict and an outdated warning, which were fixed, and the code was split into two simpler files. The simplification had removed a rule for the repeated hour; the AI then pointed out that this could hide a retraction, and I had it put back. |
 | 5 | 2026-12-31 | `/ask` and its eval | AI proposed the design with experiments on local models, then wrote the numbered facts, the Ollama client, the endpoint, the eval, their tests and the decisions. I asked for the proposal before any code, had notes quoted in the answer and birth numbers removed from the question instead of rejecting it, and raised questions with several requests or several patients, which led to answers in parts. I postponed keyword search, had the prompt moved to its own file and suggested a pipeline with a separate step to understand the question; the AI compared it with a single call, which scored the same and was faster, so we kept that. I also had the work checked against the two questions of the assignment, which showed that the eval had drifted and never asked the main one, and I did not accept that the main question sometimes failed, so code now takes all the records for it. |
+| 6 | 2026-12-31 | README and final review | AI proposed outlines of the last four README sections from the git history, the decisions and measured query times, and wrote them after I approved. It then followed the README from a clean clone, searched the git history for assignment data and compared the result with the Czech assignment. It found birth number formats that were not removed and that the SÚKL code was not returned as it arrived. I decided to keep the birth number rule simple, so only a few separators were added and the rest is listed as a known limit, and I approved returning the original code. |
 
 ## Time spent
 
@@ -166,5 +228,5 @@ I used Claude Code. Each session is listed with its highlights.
 | 4 | Timeline query: corrections, two times, matching, conflicts | 1 |
 | 5 | `GET /medications` | 1 |
 | 6 | `POST /ask` and eval | 3 |
-| 7 | README and final review | |
-| | **Total** | |
+| 7 | README and final review | 1 |
+| | **Total** | 10 |
