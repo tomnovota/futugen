@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dasta xmlns="urn:cz-mzcr:ns:dasta:ds4:ds_dasta" verze_ds="04" id_soubor="E2" dat_vb="2026-11-02T23:00:00+01:00">
+  <is icz="1">
+    <ip id_pac="S-1" rodcis="0001011234">
+      <ordinace id="ORD-1" verze="1" stav="platna">
+        <kod_sukl>0000011</kod_sukl><nazev>WARFARIN 5MG</nazev><davkovani>1-0-0-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+      <ordinace id="ORD-2" verze="1" stav="platna">
+        <kod_sukl>0000012</kod_sukl><nazev>PARACETAMOL 500MG</nazev><davkovani>1-1-1-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+      <ordinace id="ORD-3" verze="1" stav="platna">
+        <kod_sukl>0000013</kod_sukl><nazev>RAMIPRIL 5MG</nazev><davkovani>0-0-1-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do>2026-11-10T08:00:00+01:00</platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+      <ordinace id="ORD-4" verze="1" stav="platna">
+        <kod_sukl>0000014</kod_sukl><nazev>FUROSEMID 40MG</nazev><davkovani>1-0-0-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+      <ordinace id="ORD-5" verze="1" stav="platna">
+        <kod_sukl>0000015</kod_sukl><nazev>AMOXICILIN 1000MG</nazev><davkovani>1-0-1-0</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-02T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-02T08:00:00+01:00</zapsano>
+      </ordinace>
+      <ordinace id="ORD-6" verze="1" stav="platna">
+        <kod_sukl>0000017</kod_sukl><nazev>TRAMADOL 50MG</nazev><davkovani>dle potřeby, max. 3× denně</davkovani><cesta>p.o.</cesta>
+        <platnost_od>2026-11-01T08:00:00+01:00</platnost_od><platnost_do></platnost_do><zapsano>2026-11-01T08:00:00+01:00</zapsano>
+      </ordinace>
+    </ip>
+  </is>
+</dasta>

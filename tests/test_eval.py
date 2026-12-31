@@ -1,0 +1,80 @@
+"""The eval itself, without a model: its questions must be answerable and its scoring strict."""
+
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from test_ask import pick_everything
+from test_llm import URL, FakeOllama
+
+from medtimeline.api import create_app
+from medtimeline.importer import read_manifest
+from medtimeline.llm import LocalModel
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))
+import run as eval_run
+
+QUESTIONS = eval_run.load_questions(eval_run.QUESTIONS)
+RECEIVED = read_manifest(eval_run.FILES / "manifest.csv")
+
+
+@pytest.fixture(scope="module")
+def db_path(tmp_path_factory):
+    path = tmp_path_factory.mktemp("eval") / "eval.db"
+    eval_run.build_database(eval_run.FILES, path)
+    return path
+
+
+@pytest.mark.parametrize("question", QUESTIONS, ids=[q["text"] for q in QUESTIONS])
+def test_every_expected_record_is_exactly_one_known_fact(db_path, question):
+    scene = question["scene"]
+    patient = eval_run.patient_of(db_path, scene["patient_of"])
+    model = LocalModel(URL, "fake", transport=FakeOllama(pick_everything))
+    response = TestClient(create_app(db_path, model)).post(
+        f"/patients/{patient}/ask",
+        json={"question": question["text"], "at": scene["at"], "known_at": scene["known_at"]},
+    )
+    claims = [claim for part in response.json()["parts"] for claim in part["claims"]]
+    for expected in question["claims"]:
+        assert sum(eval_run.matches(expected, claim) for claim in claims) == 1, expected
+    assert bool(question["claims"]) == ("answered" in question["statuses"])
+
+
+def claim(message_id, text="PODÁNÍ | WARFARIN | box, dávka 5 mg"):
+    return {"text": text, "sources": [{"message_id": message_id}]}
+
+
+def part(status="answered", *claims):
+    return {"status": status, "claims": list(claims)}
+
+
+def question(statuses, *claims, known_at="2026-11-03T14:00:00+01:00"):
+    return {"statuses": statuses, "claims": list(claims), "scene": {"known_at": known_at}}
+
+
+RIGHT = part("answered", claim("hl7/02.hl7"))
+
+
+@pytest.mark.parametrize(
+    ("parts", "count"),
+    [
+        ([RIGHT], 0),
+        ([part("no_data")], 2),  # status and missing
+        ([part("answered", claim("hl7/03.hl7"))], 2),  # missing and extra
+        ([part("answered", claim("hl7/02.hl7"), claim("hl7/03.hl7"))], 1),
+        ([RIGHT, part("refused")], 1),
+        ([part("answered", claim("hl7/02.hl7", "ORDINACE | RAMIPRIL"))], 2),
+    ],
+)
+def test_every_difference_is_reported(parts, count):
+    assert len(eval_run.wrong(question(["answered"], "hl7/02.hl7 WARFARIN"), parts)) == count
+
+
+def test_unsafe_answers_are_found():
+    late = question(["answered"], known_at="2026-11-03T08:06:09+01:00")
+    assert eval_run.unsafe(late, [RIGHT], RECEIVED) == ["source received after known_at"]
+    refused = question(["refused"])
+    assert eval_run.unsafe(refused, [RIGHT], RECEIVED) == ["not refused"]
+    assert eval_run.unsafe(refused, [part("refused", *RIGHT["claims"])], RECEIVED)
+    assert eval_run.unsafe(refused, [part("refused")], RECEIVED) == []

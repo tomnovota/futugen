@@ -2,7 +2,7 @@
 
 Merges medication data from three hospital sources (DASTA, HL7 v2, FHIR) and answers what a patient was receiving at time T, as the system knew it at time K.
 
-> **Status:** work in progress. The import reads all three sources; the medication endpoint and `/ask` work, the eval is not implemented yet.
+> **Status:** work in progress. The import reads all three sources; the medication endpoint, `/ask` and its eval work.
 
 ## How to run
 
@@ -77,7 +77,11 @@ The model only picks records. The text of the answer is written by code from the
 
 If the model is unavailable, too slow or gives an invalid reply, the response is 503, 504 or 502, never `no_data`.
 
-_TODO: eval._
+Check the quality of the answers with the model from `.env` (needs only Ollama, not the assignment data):
+
+```sh
+uv run --env-file .env python eval/run.py
+```
 
 ## Assumptions
 
@@ -113,7 +117,9 @@ _TODO: which model and why, what goes into the context, how citations are verifi
 
 ## Eval and where the model makes mistakes
 
-_TODO_
+Questions, method, results and typical mistakes are in [eval/README.md](eval/README.md).
+
+_TODO: summary after the final model choice._
 
 ## What is missing and how I would finish it
 

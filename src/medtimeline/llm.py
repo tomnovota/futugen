@@ -49,6 +49,7 @@ class LocalModel:
         transport: httpx.BaseTransport | None = None,  # tests put a fake here
     ):
         require_local(base_url)
+        self.base_url = base_url
         self.name = name
         self.think = think
         # trust_env=False: a proxy from the environment would receive the patient's data.

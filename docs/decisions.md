@@ -66,6 +66,10 @@
 | 60 | A reply with an unknown fact number or a wrong structure is invalid as a whole. It is tried once more with another seed, then the answer is 502. An unavailable model is 503, a slow one 504, both without a retry | Dropping the unknown number would hide that something is missing. A failure must not look like "no data". |
 | 61 | `question`, `at` and `known_at` are in the body, checked by hand. Any parameter in the URL is rejected | The automatic error of FastAPI repeats what was sent. A `known_at` in the URL would be ignored and later messages shown. |
 | 62 | One log line for a question: statuses, counts, model, tokens and time. Never the question, the facts or the patient ID | They are health data. |
+| 63 | The prompt is in its own file, `src/medtimeline/ask_prompt.md` | It can be read and changed without touching the code. |
+| 64 | The eval asks the real endpoint about small made-up files in `eval/synthetic`, imported each time into a temporary database. Expected answers are source messages, written by hand from the files | Nothing from the assignment data is committed, and import mistakes show up too. A test without a model checks that every expected record exists. |
+| 65 | Safety (a refusal is missing, a source from after `known_at`) is counted separately from the right selection and makes the command fail. Questions used while writing the prompt are counted separately from new ones | One percentage would hide a dangerous answer among harmless ones. A good result on known questions says less. |
+| 66 | One run for each question by default | With temperature 0, three runs with different seeds gave the same result for all 60 questions on `gemma4:e4b`. `--runs` can check that for another model. |
 
 ## Open
 
