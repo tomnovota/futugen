@@ -8,19 +8,21 @@
 
 CREATE TABLE IF NOT EXISTS message (
     message_id           TEXT PRIMARY KEY,  -- path in the manifest, e.g. 'hl7/0094.hl7'
-    source               TEXT NOT NULL,     -- set by the adapter
+    source               TEXT NOT NULL,     -- folder in the manifest path, e.g. 'hl7'
     native_id            TEXT,              -- ID given by the source, may repeat
     received_at          TEXT NOT NULL,     -- when the system learned it (manifest)
     created_at           TEXT,              -- when the source created it
     created_at_ambiguous INTEGER NOT NULL DEFAULT 0 CHECK (created_at_ambiguous IN (0, 1)),
     content_hmac         TEXT NOT NULL,     -- keyed fingerprint of the original file
-    error                TEXT,              -- why parsing failed, never the content
+    error                TEXT,              -- what could not be read, never the content;
+                                            -- the message may still have usable rows
     CHECK (received_at GLOB '????-??-??T??:??:??.??????Z'),
     CHECK (created_at GLOB '????-??-??T??:??:??.??????Z')
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS order_version (
     message_id          TEXT NOT NULL REFERENCES message,
+    item_no             INTEGER NOT NULL,   -- position in the message, from 1
     order_id            TEXT NOT NULL,
     version_no          INTEGER,            -- NULL when the source has no version numbers
     state               TEXT NOT NULL CHECK (state IN ('active', 'ended', 'other')),
@@ -35,7 +37,7 @@ CREATE TABLE IF NOT EXISTS order_version (
     valid_from          TEXT,
     valid_to            TEXT,               -- NULL = no end
     recorded_at         TEXT,               -- entered in the source, not when we learned it
-    PRIMARY KEY (message_id, order_id),
+    PRIMARY KEY (message_id, item_no),
     CHECK (valid_from GLOB '????-??-??T??:??:??.??????Z'),
     CHECK (valid_to GLOB '????-??-??T??:??:??.??????Z'),
     CHECK (recorded_at GLOB '????-??-??T??:??:??.??????Z')

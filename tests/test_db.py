@@ -36,7 +36,13 @@ def add_message(conn, message_id, **values):
 
 
 def add_order(conn, message_id, **values):
-    row = {"order_id": "O1", "version_no": 1, "state": "active", "status_raw": "a"} | values
+    row = {
+        "item_no": 1,
+        "order_id": "O1",
+        "version_no": 1,
+        "state": "active",
+        "status_raw": "a",
+    } | values
     insert(conn, "order_version", message_id=message_id, **row)
 
 
@@ -96,6 +102,13 @@ def test_one_message_can_hold_several_administrations(conn):
     add_administration(conn, "a", item_no=1, record_id="R1")
     add_administration(conn, "a", item_no=2, record_id="R2")
     assert conn.execute("SELECT count(*) FROM administration_version").fetchone()[0] == 2
+
+
+def test_one_message_can_list_the_same_order_twice(conn):
+    add_message(conn, "a")
+    add_order(conn, "a", item_no=1, version_no=1)
+    add_order(conn, "a", item_no=2, version_no=2)
+    assert conn.execute("SELECT count(*) FROM order_version").fetchone()[0] == 2
 
 
 def test_administration_is_stored_before_its_order_and_without_a_patient(conn):

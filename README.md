@@ -2,7 +2,7 @@
 
 Merges medication data from three hospital sources (DASTA, HL7 v2, FHIR) and answers what a patient was receiving at time T, as the system knew it at time K.
 
-> **Status:** project skeleton. Import, endpoints and eval are not implemented yet.
+> **Status:** work in progress. The import reads HL7; DASTA, FHIR, the endpoints and the eval are not implemented yet.
 
 ## How to run
 
@@ -14,7 +14,13 @@ cp .env.example .env
 uv run pytest
 ```
 
-_TODO: import, server, local model, eval._
+Set `PATIENT_ID_KEY` in `.env` to any long random text, then import the data. It is safe to repeat.
+
+```sh
+uv run --env-file .env python -m medtimeline.importer
+```
+
+_TODO: server, local model, eval._
 
 ## What I did and in what order
 

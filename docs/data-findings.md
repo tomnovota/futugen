@@ -40,6 +40,7 @@ This file holds facts only. Requirements are in [assignment.md](assignment.md), 
 - `fhir/0084` has no patient identifier, only the text "pacient, lůžko 4" (patient, bed 4).
 - `ORD-737` has text dosing: "dle potřeby, max. 3× denně" (as needed, max. 3× daily).
 - `hl7/0130` (08:03) and `hl7/0153` (08:15) report the same patient, drug and dose with different `ORC-3`. One FHIR record is close to them, `fhir/0087` at 08:03.
+- `PID-3` has `RC` in component 4 (`^^^RC`) in all HL7 files. The HL7 standard puts the identifier type in component 5.
 
 ## Free text
 

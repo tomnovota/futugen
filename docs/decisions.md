@@ -23,6 +23,14 @@
 | 17 | Anything shaped like a birth number is removed from every free-text field before storing, with or without a label and even if it is not a valid number | A mistyped number still nearly identifies the patient. An occasional harmless number may be lost too. |
 | 18 | An unlabelled, unbroken 9-digit number starting with 6 or 7 is kept as a mobile phone | Birth numbers with 9 digits end with people born in 1953, so they cannot start with 6 or 7. |
 | 19 | Phone numbers in notes are not removed | The assignment asks only for the birth number. The note stays as the nurse wrote it. |
+| 20 | An adapter only knows its format: `parse(content)` returns records with the birth number and times as they arrived. The shared importer derives the patient ID, cleans every text field, resolves local times and writes the rows | Protection of the birth number is in one place, so a new adapter cannot forget it. |
+| 21 | The import stops, and saves nothing from the run, only when the manifest is broken or a known path has different content or a different arrival time. Everything else is kept as far as it is readable | One bad file must not block the others, but the stored past must not be contradicted. |
+| 22 | An unreadable field is stored as empty and the record is kept. A record is skipped only without an ID, status or (DASTA, FHIR) version. `message.error` lists every such problem, without values from the file | A retraction with a broken date must still retract. |
+| 23 | Rows in `order_version` are identified by the position in the message, as in `administration_version` | An export that lists one order twice would otherwise break the import. |
+| 24 | An HL7 administration without its own `ORC-3` gets the ID `MSH-10#position`, noted in `message.error` | It is not lost, and a repeated delivery still groups. A later correction cannot be linked to it. |
+| 25 | A record ID that contains something shaped like a birth number is replaced with a keyed HMAC. A manifest path that contains one stops the import | The removal marker would merge different records into one. |
+| 26 | If neither reading of a repeated local time is before receipt, the earlier one is used and flagged as ambiguous. A local time skipped in spring is stored as empty | Extends decision 13. The earlier reading is the closest to receipt. |
+| 27 | No separate log. The import prints a report, and problems are read back from `message.error` | A log would repeat the same facts and be another place where a birth number could leak. |
 
 ## Open
 

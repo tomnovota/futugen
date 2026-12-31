@@ -37,6 +37,13 @@ def remove_birth_numbers(text: str) -> str:
     return BIRTH_NUMBER.sub(_replace, text)
 
 
+def protect_id(text: str, key: bytes) -> str:
+    """Hide a record ID that contains a birth number, but keep different IDs different."""
+    if remove_birth_numbers(text) == text:
+        return text
+    return "hmac-" + hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
+
+
 def _replace(match: re.Match) -> str:
     label = match["label"] or ""
     if not label and MOBILE_PHONE.fullmatch(match["number"]):
