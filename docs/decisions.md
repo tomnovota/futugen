@@ -20,6 +20,9 @@
 | 14 | Patient names are not stored, and there is no patient table | Nothing needs the names. A patient table could reveal a patient or hospital ID before `known_at`. |
 | 15 | An administration without a patient identifier is stored with no patient and listed in the import report | It must not be lost or guessed. |
 | 16 | After a parser fix or a key change, the database is rebuilt from the original files | Rows are never updated, so a repeated import would not change them. |
+| 17 | Anything shaped like a birth number is removed from every free-text field before storing, with or without a label and even if it is not a valid number | A mistyped number still nearly identifies the patient. An occasional harmless number may be lost too. |
+| 18 | An unlabelled, unbroken 9-digit number starting with 6 or 7 is kept as a mobile phone | Birth numbers with 9 digits end with people born in 1953, so they cannot start with 6 or 7. |
+| 19 | Phone numbers in notes are not removed | The assignment asks only for the birth number. The note stays as the nurse wrote it. |
 
 ## Open
 
@@ -27,7 +30,6 @@ Questions the assignment leaves to us. Settle each one when the work reaches it.
 
 - Matching rule for box and nurse records
 - How a patient response shows that a correction failed to parse
-- Whether phone numbers in notes are removed too
 - Time boundaries of the medication query
 - Response format of both endpoints
 - How `/ask` verifies citations and refuses clinical questions
