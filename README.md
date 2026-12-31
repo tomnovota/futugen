@@ -51,6 +51,7 @@ I used Claude Code. Each session is listed with its highlights.
 | # | Date | Focus | Highlights |
 | --- | --- | --- | --- |
 | 1 | 2026-12-31 | Preparation | AI translated the assignment, profiled the data, created the skeleton, compared two local models and wrote the testing rules and a `/wrap-up` skill. I chose plain SQL over an ORM and an independent patient ID over the hospital's. I also had the AI's early design suggestions removed from the data notes, so they would not steer the design. |
+| 2 | 2026-12-31 | Database schema | AI checked the raw files, proposed three insert-only tables and wrote the schema, its tests and the decision log. I asked whether the schema was really independent of the sources, which led to renamed columns, a common order state and one version rule for all sources. I also questioned its assumptions about the data, so the matching rule waits for a proper analysis in step 4. I approved linking to originals by path and keyed HMAC instead of storing a copy, and not storing patient names. |
 
 ## Time spent
 
