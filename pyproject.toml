@@ -1,0 +1,28 @@
+[project]
+name = "medtimeline"
+version = "0.1.0"
+description = "Bitemporal medication timeline from DASTA, HL7 v2 and FHIR sources"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "httpx",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "hypothesis",
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

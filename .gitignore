@@ -1,0 +1,15 @@
+# Assignment data from the ZIP must not be committed
+/data-balicek/
+/docs/*.pdf
+
+# Secrets and local state
+.env
+*.db
+*.db-*
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
