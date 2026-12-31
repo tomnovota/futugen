@@ -12,16 +12,14 @@ import sqlite3
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path, PurePosixPath
-from zoneinfo import ZoneInfo
 
 from medtimeline.adapters import dasta, fhir, hl7
 from medtimeline.db import open_db, to_utc_text
+from medtimeline.hospital_time import utc_readings
 from medtimeline.identity import patient_id, protect_id, remove_birth_numbers
 from medtimeline.parsed import Administration, Order, ParsedMessage, UnreadableMessage
-
-HOSPITAL_ZONE = ZoneInfo("Europe/Prague")
 
 # The first folder of the manifest path decides the source and its adapter.
 ADAPTERS: dict[str, Callable[[bytes], ParsedMessage]] = {
@@ -107,14 +105,7 @@ def resolve_time(moment: datetime | None, received_at: datetime) -> tuple[str | 
     try:
         if moment.utcoffset() is not None:
             return to_utc_text(moment), False
-        # A local time happens twice when clocks go back and never when they go forward.
-        # Converting to UTC and back leaves only the readings that really exist.
-        readings = {moment.replace(tzinfo=HOSPITAL_ZONE, fold=f).astimezone(UTC) for f in (0, 1)}
-        readings = sorted(
-            utc
-            for utc in readings
-            if utc.astimezone(HOSPITAL_ZONE).replace(tzinfo=None, fold=0) == moment
-        )
+        readings = utc_readings(moment)
     except OverflowError:  # a year at the very edge of the calendar
         return None, False
     if not readings:

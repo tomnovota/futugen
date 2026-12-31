@@ -2,7 +2,7 @@
 
 Merges medication data from three hospital sources (DASTA, HL7 v2, FHIR) and answers what a patient was receiving at time T, as the system knew it at time K.
 
-> **Status:** work in progress. The import reads all three sources; the timeline query, the endpoints and the eval are not implemented yet.
+> **Status:** work in progress. The import reads all three sources; the medication endpoint works, `/ask` and the eval are not implemented yet.
 
 ## How to run
 
@@ -20,7 +20,45 @@ Set `PATIENT_ID_KEY` in `.env` to any long random text, then import the data. It
 uv run --env-file .env python -m medtimeline.importer
 ```
 
-_TODO: server, local model, eval._
+Start the server on http://127.0.0.1:8000:
+
+```sh
+uv run --env-file .env python -m medtimeline.api
+```
+
+The API identifies a patient by an ID derived from the birth number. This command asks for the birth number without showing it and prints the ID:
+
+```sh
+uv run --env-file .env python -m medtimeline.identity
+```
+
+Then ask what the patient was receiving at `at`, as the system knew it at `known_at` (now if left out):
+
+```sh
+curl "http://127.0.0.1:8000/patients/<patient ID>/medications?at=2026-10-25T14:00:00&known_at=2026-10-25T14:00:00"
+```
+
+The answer has these parts. Times in it are always UTC.
+
+| Field | Content |
+| --- | --- |
+| `patient_known` | whether any message received by `known_at` mentions the patient |
+| `at`, `known_at` | the times that were used |
+| `orders_as_of` | the newest known order export, empty if none had arrived |
+| `orders` | orders valid at `at` |
+| `administrations` | administrations in the 24 hours before `at` |
+| `not_given` | retracted or unfinished administrations |
+| `undated` | administrations without a readable time |
+| `warnings` | messages that could not be assigned to any patient |
+
+Each order and administration lists its `reports` with their source messages, its `conflicts` and its `earlier_versions`.
+
+_TODO: local model, eval._
+
+## Assumptions
+
+- The hospital is in the Czech Republic. A time without a zone, in an HL7 message or in a query, is Prague time.
+- In a query, a Prague time that happened twice (25 October 2026, 02:00 to 03:00) or never (the skipped hour in March) is rejected, and the caller is asked for an offset.
 
 ## What I did and in what order
 
@@ -32,7 +70,18 @@ _TODO: data model, two times, corrections, identity protection._ Decisions so fa
 
 ## Matching duplicates and when it fails
 
-_TODO_
+The box and the nurses' app report the same administration without a shared ID. Two records are merged when they have the same patient and the same drug code, are at most 10 minutes apart, and each is the other's only candidate. With several candidates nothing is merged: the records are returned separately, marked `ambiguous`, with their possible partners.
+
+In the supplied data all 198 pairs are within 4 minutes and the next candidate is 12 minutes away, so any limit from 4 to 11 minutes gives the same pairs. The limit is still an assumption that a real hospital would have to check.
+
+It fails when:
+
+- the two times are more than 10 minutes apart: one administration is shown twice,
+- two real administrations are within 10 minutes and each source recorded only one of them: they are wrongly merged,
+- the drug code or the patient is wrong or missing: one administration is shown twice, or cannot be assigned,
+- a box message from the repeated hour (25 October, 02:00 to 03:00) arrives so late that its time is read an hour later than it was.
+
+The box sends local times without a zone, so the order of its messages from the repeated hour can be uncertain. All versions that may be current are then returned with a conflict. This can also be a false alarm: one message delivered in both hours is shown with two administration times. A visible false conflict is safer than a hidden retraction.
 
 ## Language model
 
@@ -59,6 +108,7 @@ I used Claude Code. Each session is listed with its highlights.
 | 1 | 2026-12-31 | Preparation | AI translated the assignment, profiled the data, created the skeleton, compared two local models and wrote the testing rules and a `/wrap-up` skill. I chose plain SQL over an ORM and an independent patient ID over the hospital's. I also had the AI's early design suggestions removed from the data notes, so they would not steer the design. |
 | 2 | 2026-12-31 | Database schema and birth number protection | AI checked the raw files, proposed three insert-only tables and wrote the schema, the patient ID and birth number removal, with tests and the decision log. I asked whether the schema was really independent of the sources, which led to renamed columns, a common order state and one version rule; I also questioned its data assumptions, so the matching rule waits for a proper analysis in step 4. I approved linking to originals by path and keyed HMAC instead of storing a copy, and not storing patient names. I kept phone numbers in notes, against the AI's suggestion, and asked for more robust detection that does not mistake them for birth numbers. |
 | 3 | 2026-12-31 | Importer: HL7, FHIR and DASTA | AI scanned all files for format variants, proposed the adapter interface and error levels, then wrote the shared importer, the three adapters and their tests. I set the test cases, asked for the proposal before any code, and approved it. I asked whether bad inputs are kept and shown, which led to reporting unlisted files and content that is not imported, and whether logging makes sense; we settled on an import report without a separate log. I kept matching out of this step until the data is analysed. |
+| 4 | 2026-12-31 | Timeline query: current versions, two times, matching, conflicts | AI analysed the time gaps, unmatched records and late arrivals without writing project code, then proposed the matching rule, time limits and conflict reporting, and wrote the query, its tests and the decisions. I set what to analyse and which properties to test, asked for the proposal before any code, and approved it after questioning why matching is needed at all. I then asked for a review of correctness and complexity: it found a hidden conflict and an outdated warning, which were fixed, and the code was split into two simpler files. The simplification had removed a rule for the repeated hour; the AI then pointed out that this could hide a retraction, and I had it put back. |
 
 ## Time spent
 
@@ -67,7 +117,7 @@ I used Claude Code. Each session is listed with its highlights.
 | 0 | Preparation: assignment, repository, local model check |2|
 | 1 + 2 | Database schema + Birth number protection | 1 |
 | 3 | Importer: DASTA, HL7, FHIR | 1 |
-| 4 | Timeline query: corrections, two times, matching, conflicts | |
+| 4 | Timeline query: corrections, two times, matching, conflicts | 1 |
 | 5 | `GET /medications` | |
 | 6 | `POST /ask` and eval | |
 | 7 | README and final review | |

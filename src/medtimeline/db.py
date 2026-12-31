@@ -16,6 +16,13 @@ def open_db(path: str | Path) -> sqlite3.Connection:
     return conn
 
 
+def open_read_only(path: str | Path) -> sqlite3.Connection:
+    """Open an existing database. A missing one is an error, never created empty."""
+    conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 def to_utc_text(moment: datetime) -> str:
     """Convert a time with a zone to fixed-width UTC text, so text order is time order."""
     if moment.utcoffset() is None:

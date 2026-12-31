@@ -34,14 +34,28 @@
 | 28 | FHIR: only `completed` counts as given and `entered-in-error` as retracted. A time needs an offset, and `effectivePeriod` is not converted to a single time | `in-progress` or `not-done` must not look like a finished administration. Choosing the start or end of a period would be a guess. |
 | 29 | FHIR: the dose unit is the UCUM `code`, or `unit` if there is no code | `unit` is only a text for people. Step 4 needs a unit it can compare. |
 | 30 | `order_version.valid_to_unknown` marks an end of validity that is missing or unreadable. Only an empty `platnost_do` means no end | Both would otherwise be an empty `valid_to`, and an order with a broken end would look endless. |
+| 31 | A box and a nurse record are one administration if they have the same patient and drug, are at most 10 minutes apart, and each is the other's only candidate. Otherwise nothing is merged and the records are marked `ambiguous` with their possible partners | They share no ID, and the same drug is given several times a day. All 198 pairs in the data are within 4 minutes and the next candidate is 12 minutes away, so any limit from 4 to 11 gives the same pairs. |
+| 32 | Matching runs before the 24-hour filter. Given records are matched first, retracted and unfinished ones only with what is left | A pair must not be split at the edge of the window, and a retracted record must not compete with its replacement. One source saying given and the other retracted is a conflict. |
+| 33 | Query limits: `received_at <= known_at`, `at - 24 h < administered <= at` in elapsed hours, `valid_from <= at < valid_to`. A pair is included if either time fits | Consecutive days count each administration once. An order and its replacement starting at the same moment do not overlap. |
+| 34 | An order with an unreadable limit is returned as `validity_uncertain` unless the other limit rules it out. An administration with no readable time in any version is listed in `undated`, a retracted or unfinished one in `not_given` | Leaving them out would hide them. |
+| 35 | Extends decision 9: different content under the same version number is a conflict even if one was created later. The order state is not compared. Without version numbers it is a conflict when creation times are equal, missing, or uncertain because of the repeated hour | A changed order should have a new version. The state changes without one when an order reaches its planned end. Without the repeated-hour rule, a retracted dose could be shown as given with no flag. |
+| 36 | Doses are compared after converting g, mg and µg. Units that cannot be converted are a conflict. A missing dose is marked as missing | 0.005 g and 5 mg are the same dose. The response shows the dose as it arrived. |
+| 37 | An unreadable field of a correction stays empty and marked, with no return to the old value. Only to find where the record belongs (patient, match, 24-hour window), the last readable patient, drug and time are used | The old value may be outdated, so it is not shown as current. But the record must not disappear, and a retraction with a broken time must still conflict with the box. |
+| 38 | Messages that cannot be assigned to a patient are in `warnings` for every patient, by ID and problem only: no usable row, a skipped part, or no patient in any known version of the record | We cannot rule out that they concern this patient. |
+| 39 | `order_known: false` means that no message received by `known_at` contains the order. `orders_as_of` is the newest known export, empty if there was none | It must not reveal that the order arrives later, and "no export yet" is not "no orders". |
+| 40 | The endpoint returns the result of `medications()` unchanged, without response models | `/ask` will use the same facts, so the two cannot disagree. Models would repeat `response.py`. The cost is that `/docs` does not describe the response. |
+| 41 | A query time without an offset is Prague time. A time that happened twice or never is rejected, as is a date alone | The hospital is in the Czech Republic. The zone does not say which 02:30 is meant, and the caller can add an offset. In imported data nobody can be asked, so decision 13 applies there. |
+| 42 | An unencoded `+` in a query time, which arrives as a space, is accepted | Before a final `hh:mm` the space can mean nothing else. |
+| 43 | `known_at` is now if left out. An empty, future, repeated or misspelled `known_at` is rejected | Falling back to now would show later messages to someone who believes they are hidden. What the system will know in the future is not a fact. |
+| 44 | An unknown patient gets 200 with empty lists and `patient_known: false`. An ID in a wrong format gets 422 | A patient who arrives after `known_at` looks the same as one who never existed. The warnings may still concern them, and 404 would drop them. |
+| 45 | API errors name a parameter, never its value. The trailing-slash redirect and the access log are off | Someone may send a birth number by mistake, and both would repeat the URL. |
+| 46 | Each request opens the database read-only and reads in one transaction. The server does not start without a database | An import cannot mix two states in one answer. A new empty database would look like "no medication". |
+| 47 | `python -m medtimeline.identity` prints the patient ID for a birth number typed as hidden input | The API needs the ID. An argument would stay in the shell history. |
 
 ## Open
 
 Questions the assignment leaves to us. Settle each one when the work reaches it.
 
-- Matching rule for box and nurse records
-- How a patient response shows that a correction failed to parse
-- Time boundaries of the medication query
-- Response format of both endpoints
+- Response format of `/ask`
 - How `/ask` verifies citations and refuses clinical questions
 - Which local model

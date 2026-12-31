@@ -1,8 +1,14 @@
-"""Birth number protection: derive a patient ID and clean free text."""
+"""Birth number protection: derive a patient ID and clean free text.
 
+Run as a command, it asks for a birth number and prints the patient ID for the API.
+"""
+
+import getpass
 import hashlib
 import hmac
+import os
 import re
+import sys
 
 MARKER = "[rodné číslo odstraněno]"
 
@@ -49,3 +55,18 @@ def _replace(match: re.Match) -> str:
     if not label and MOBILE_PHONE.fullmatch(match["number"]):
         return match[0]
     return label + MARKER
+
+
+def main() -> int:
+    # Hidden input, not an argument: arguments stay in the shell history.
+    birth_number = getpass.getpass("Birth number (hidden): ")
+    try:
+        print(patient_id(birth_number, os.environ.get("PATIENT_ID_KEY", "").encode()))
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
